@@ -68,10 +68,14 @@ a{color:var(--acc)}
 <div class="msg" id="msg"></div><p class="note" id="devinfo" style="color:#a9c7bd;margin:8px 0 0"></p>
 </header>
 <main class="band">
+<div class="card" style="margin-bottom:12px">
+<div class="row" style="margin:0"><label style="flex:3 1 220px">Marcar frecuencias conocidas (MHz, separadas por coma)<input id="marks" inputmode="decimal" placeholder="Ej: 89.9, 95.1, 105.5"></label><button type="button" class="ghost" id="mclr">Quitar</button></div>
+<div id="mres" class="note" style="margin-top:8px">Escribí la frecuencia de una radio que conozcas y barré ese rango: el escáner te dice si el pico cae donde tiene que caer.</div>
+</div>
 <div class="fig" id="fig"><canvas id="cv" aria-label="Espectro barrido en vivo"></canvas></div>
 <div class="prog"><i id="prog"></i></div>
 <div class="read" id="read">Tocá el espectro para leer frecuencia y nivel.</div>
-<div class="legend"><span><i style="background:#cfe9e0"></i>Barrido actual</span><span><i style="background:#7fe0c4"></i>Máximo</span><span><i style="background:rgba(47,160,130,.7)"></i>Promedio</span><span><i style="background:#8d9a96"></i>Referencia</span><span><i style="background:#3fcf95"></i>Tus frecuencias</span><span><i style="background:#ff5a36"></i>Zona reservada</span></div>
+<div class="legend"><span><i style="background:#cfe9e0"></i>Barrido actual</span><span><i style="background:#7fe0c4"></i>Máximo</span><span><i style="background:rgba(47,160,130,.7)"></i>Promedio</span><span><i style="background:#8d9a96"></i>Referencia</span><span><i style="background:#3fcf95"></i>Tus frecuencias</span><span><i style="background:#ff5a36"></i>Zona reservada</span><span><i style="background:#ffd84d"></i>Frecuencia marcada</span></div>
 
 <div class="grid">
 <div class="card">
@@ -143,7 +147,7 @@ LINEA ORDENES (in-ear): 629.450 MHz
 MIC-4 (b4): 536.150 MHz
 MIC 9 (A1): 662.400 MHz
 M.8-E.1 (L2): 669.500 MHz`;
-let cfg=Object.assign({a:626,b:668,gain:25,agc:false,ppm:0,thr:10},LS.get('cfg',{}));
+let cfg=Object.assign({a:626,b:668,gain:25,agc:false,ppm:0,thr:10,marks:''},LS.get('cfg',{}));
 let eqText=LS.get('eq',DEFEQ);
 let provider=null,dev=null,fake=false,running=false,stopReq=false;
 let grid=null,pend=false,usbDev=null,retries=0; // {a,b,n,cur,mx,av,cnt,ref}
@@ -200,7 +204,7 @@ async function loop(){running=true;stopReq=false;$('#run').textContent='Parar';s
  while(!stopReq){try{const ok=await sweepOnce();if(!ok)break;retries=0;refresh()}
   catch(e){const t=String(e&&e.message||e);if(fake||!usbDev||retries>=3){err('Se cortó la lectura del dongle ('+t+'). Desenchufalo, volvé a enchufarlo y tocá Conectar. Si se repite, probá otro puerto USB sin alargue ni hub.');say('Error','err');dev=null;$('#run').disabled=true;break}
    retries++;say('Reconectando ('+retries+')…');try{await reopen();say('Barriendo','on')}catch(e2){}}}
- running=false;$('#run').textContent='Empezar barrido';if(dev)say(fake?'Simulación lista':'Conectado','on');draw()}
+ running=false;lastPos=null;$('#run').textContent='Empezar barrido';if(dev)say(fake?'Simulación lista':'Conectado','on');draw()}
 async function setup(){await dev.setSampleRate(FS);await dev.setFrequencyCorrection(+cfg.ppm||0);await dev.setGain(cfg.agc?null:+cfg.gain)}
 
 const IDS=[[0x0bda,0x2832],[0x0bda,0x2838],[0x0413,0x6680],[0x0413,0x6f0f],[0x0458,0x707f],[0x0ccd,0x00a9],[0x0ccd,0x00b3],[0x0ccd,0x00b4],[0x0ccd,0x00b5],[0x0ccd,0x00b7],[0x0ccd,0x00b8],[0x0ccd,0x00b9],[0x0ccd,0x00c0],[0x0ccd,0x00c6],[0x0ccd,0x00d3],[0x0ccd,0x00d7],[0x0ccd,0x00e0],[0x1554,0x5020],[0x15f4,0x0131],[0x15f4,0x0133],[0x185b,0x0620],[0x185b,0x0650],[0x185b,0x0680],[0x1b80,0xd393],[0x1b80,0xd394],[0x1b80,0xd395],[0x1b80,0xd397],[0x1b80,0xd398],[0x1b80,0xd39d],[0x1b80,0xd3a4],[0x1b80,0xd3a8],[0x1b80,0xd3af],[0x1b80,0xd3b0],[0x1d19,0x1101],[0x1d19,0x1102],[0x1d19,0x1103],[0x1d19,0x1104],[0x1f4d,0xa803],[0x1f4d,0xb803],[0x1f4d,0xc803],[0x1f4d,0xd286],[0x1f4d,0xd803]].map(([v,p])=>({vendorId:v,productId:p}));
@@ -233,6 +237,27 @@ $('#ppm').addEventListener('change',e=>{cfg.ppm=+e.target.value||0;LS.set('cfg',
 $('#thr').addEventListener('input',e=>{cfg.thr=+e.target.value;LS.set('cfg',cfg);refresh()});
 $('#eq').addEventListener('input',e=>{eqText=e.target.value;LS.set('eq',eqText);refresh()});
 
+// ---------- marcas de calibración ----------
+const marks=()=>String(cfg.marks||'').replace(/,\s+/g,' ').split(/[;\s]+/).flatMap(s=>s.includes('.')&&s.includes(',')?s.split(','):[s.replace(',','.')]).map(parseFloat).filter(f=>isFinite(f)&&f>24&&f<1760);
+function peakNear(fm){if(!grid||!grid.cnt||fm<cfg.a||fm>cfg.b)return null;const c=kOf(fm),w=Math.round(300e3/BIN);let bi=-1,bv=-Infinity;
+ for(let i=Math.max(0,c-w);i<=Math.min(grid.n-1,c+w);i++){const v=grid.av[i];if(!isNaN(v)&&v>bv){bv=v;bi=i}}if(bi<0||bv-floor<cfg.thr)return null;
+ let sw=0,sf=0;const h=Math.round(120e3/BIN);for(let i=Math.max(0,bi-h);i<=Math.min(grid.n-1,bi+h);i++){const v=grid.av[i];if(isNaN(v)||v<bv-12)continue;const lin=Math.pow(10,v/10);sw+=lin;sf+=lin*(grid.a+i*BIN)}
+ return{f:sf/sw/1e6,db:bv-floor}}
+let ppmSug=null;
+function markRes(){const M=marks(),out=[],ds=[];ppmSug=null;
+ for(const f of M){if(f<cfg.a||f>cfg.b){out.push(`<b>${f.toFixed(3)}</b>: fuera del rango que estás barriendo.`);continue}const p=peakNear(f);
+  if(!grid.cnt){out.push(`<b>${f.toFixed(3)}</b>: esperando el barrido.`);continue}
+  if(!p){out.push(`<b>${f.toFixed(3)}</b>: no encuentro un pico claro cerca. ¿Es una radio que se escucha en tu zona?`);continue}
+  const d=(p.f-f)*1000;ds.push([d,f]);const ok=Math.abs(d)<=10;
+  out.push(`<b>${f.toFixed(3)}</b>: pico en ${p.f.toFixed(3)} MHz · <span class="${ok?'ok':'warn'}">${d>=0?'+':''}${d.toFixed(0)} kHz</span> ${ok?'· calibrado':'· corrido'}`)}
+ if(ds.length){const e=ds.reduce((a,[d,f])=>a+d/f,0)/ds.length*1000;const bad=ds.some(([d])=>Math.abs(d)>10);
+  if(bad){ppmSug=Math.round(cfg.ppm-e);out.push(`Corrección sugerida: <b>${ppmSug} ppm</b> (ahora ${cfg.ppm}). <button type="button" id="mapply" style="min-height:36px;padding:4px 12px;margin-left:6px">Aplicar</button><br>Después de aplicarla, tocá "Borrar picos" y esperá un par de barridos. Si la diferencia crece en vez de achicarse, avisame.`)}
+  else out.push('<span class="ok">El dongle está bien calibrado.</span> Con 25 kHz de resolución, una diferencia de hasta ±10 kHz es normal.')}
+ $('#mres').innerHTML=M.length?out.join('<br>'):'Escribí la frecuencia de una radio que conozcas y barré ese rango: el escáner te dice si el pico cae donde tiene que caer.'}
+$('#marks').addEventListener('input',e=>{cfg.marks=e.target.value;LS.set('cfg',cfg);markRes();draw()});
+$('#mclr').addEventListener('click',()=>{cfg.marks='';$('#marks').value='';LS.set('cfg',cfg);markRes();draw()});
+$('#mres').addEventListener('click',e=>{if(e.target.id!=='mapply'||ppmSug===null)return;cfg.ppm=ppmSug;$('#ppm').value=cfg.ppm;LS.set('cfg',cfg);applySet();if(grid){grid.mx.fill(NaN);grid.av.fill(NaN);grid.cnt=0}refresh()});
+
 // ---------- análisis ----------
 const kOf=f=>Math.round((f*1e6-grid.a)/BIN);
 function lvl(fm,h=100e3){if(!grid||!grid.cnt)return NaN;let v=-Infinity,i0=Math.round((fm*1e6-h-grid.a)/BIN),i1=Math.round((fm*1e6+h-grid.a)/BIN);for(let i=Math.max(0,i0);i<=Math.min(grid.n-1,i1);i++)if(!isNaN(grid.mx[i]))v=Math.max(v,grid.mx[i]);return isFinite(v)?v:NaN}
@@ -240,12 +265,12 @@ function calcFloor(){const a=Array.from(grid.av).filter(x=>!isNaN(x)).sort((x,y)
 const resAt=f=>RES.find(r=>f>r[0]&&f<r[1]);
 function refresh(){if(!grid)return;if(grid.cnt)calcFloor();const has=grid.cnt>0,th=floor+cfg.thr;
  $('#sweepinfo').textContent=has?`Barridos: ${grid.cnt} · piso de ruido ${floor.toFixed(0)} dB · rango ${cfg.a}–${cfg.b} MHz`:'Ganancia entre 20 y 30 es un buen punto de partida. Si subís mucho, el dongle se satura y muestra señales que no existen.';
- const eq=eqList();let bad=0;
+ const eq=eqList();let bad=0;const inN=eq.filter(e=>e.f>=cfg.a&&e.f<=cfg.b).length;
  $('#eqtab').innerHTML=eq.length?eq.map(e=>{const inR=e.f>=cfg.a&&e.f<=cfg.b,v=inR?lvl(e.f):NaN,r=resAt(e.f);let c='mute',t=inR?'Sin barrido':'Fuera del rango';
   if(inR&&!isNaN(v)){const d=v-floor;if(d>cfg.thr){c='bad';t='Ocupada';bad++}else if(d>cfg.thr/2){c='warn';t='Dudosa'}else{c='ok';t='Limpia'}}
   if(r&&c!=='bad'){c='warn';t+=' · '+r[2]}
   return`<tr><td>${esc(e.name)}</td><td class="n">${e.f.toFixed(3)}</td><td class="n">${isNaN(v)?'—':((v-floor)>=0?'+':'')+(v-floor).toFixed(0)+' dB'}</td><td class="${c}">${esc(t)}</td></tr>`}).join(''):'<tr><td colspan="4" class="mute">Cargá tus equipos abajo.</td></tr>';
- $('#eqtitle').textContent=has?(bad?`${bad} frecuencia${bad>1?'s':''} con señal encima`:'Tus frecuencias en este rango están limpias'):'Tus frecuencias';
+ $('#eqtitle').textContent=has&&!inN?'Ninguno de tus equipos cae en este rango':has?(bad?`${bad} frecuencia${bad>1?'s':''} con señal encima`:'Tus frecuencias en este rango están limpias'):'Tus frecuencias';
  // huecos
  if(has){const out=[];let s=null,l=null;for(let i=0;i<grid.n;i++){const f=(grid.a+i*BIN)/1e6,free=grid.mx[i]<th&&!resAt(f);if(free){if(s===null)s=f;l=f}else if(s!==null){out.push([s,l]);s=null}}if(s!==null)out.push([s,l]);
   const G=out.filter(g=>g[1]-g[0]>=.4).sort((x,y)=>(y[1]-y[0])-(x[1]-x[0])).slice(0,8);
@@ -254,7 +279,7 @@ function refresh(){if(!grid)return;if(grid.cnt)calcFloor();const has=grid.cnt>0,
  const tvs=[];for(let n=14;n<=51;n++){const lo=470+(n-14)*6,hi=lo+6;if(hi<=cfg.a||lo>=cfg.b)continue;let sm=0,c=0;if(has)for(let f=lo+.5;f<=hi-.5;f+=.025){const i=kOf(f);if(i>=0&&i<grid.n&&!isNaN(grid.av[i])){sm+=grid.av[i];c++}}
   const d=c?sm/c-floor:0;tvs.push(`<div class="tv ${c?(d>cfg.thr?'occ':'free'):''}" title="${lo}–${hi} MHz">${n}<small>${c?(d>cfg.thr?'+'+d.toFixed(0):'libre'):'—'}</small></div>`)}
  $('#tvg').innerHTML=tvs.join('')||'<p class="mute">El rango no incluye canales de TV.</p>';
- $('#dl').disabled=$('#cp').disabled=!has;$('#thr').value=cfg.thr;$('#tv').textContent=cfg.thr+' dB';draw()}
+ markRes();$('#dl').disabled=$('#cp').disabled=!has;$('#thr').value=cfg.thr;$('#tv').textContent=cfg.thr+' dB';draw()}
 
 // ---------- dibujo ----------
 const cv=$('#cv'),ctx=cv.getContext('2d');let geo=null;
@@ -279,6 +304,9 @@ function draw(){const W=cv.clientWidth,H=cv.clientHeight;if(!W||!grid)return;con
  if(lastPos!==null){const x=X(lastPos);if(x>=L&&x<=L+pw){ctx.fillStyle='rgba(127,224,196,.12)';ctx.fillRect(x-2,T,4,ph)}}
  const span=(grid.b-grid.a)/1e6,stp=[.5,1,2,5,10,20,25,50,100,200].find(s=>s/span*pw>=62)||200;ctx.fillStyle='#9fc2b7';ctx.textAlign='center';
  for(let v=Math.ceil(cfg.a/stp)*stp;v<=cfg.b+1e-9;v+=stp)ctx.fillText(+v.toFixed(1),X(v*1e6),H-9);
+ for(const f of marks()){if(f<cfg.a||f>cfg.b)continue;const x=X(f*1e6);ctx.setLineDash([4,3]);ctx.strokeStyle='#ffd84d';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(x,T);ctx.lineTo(x,T+ph);ctx.stroke();ctx.setLineDash([]);
+  const p=peakNear(f);if(p){const px=X(p.f*1e6),py=Y(floor+p.db);ctx.fillStyle='#ffd84d';ctx.beginPath();ctx.moveTo(px,py-14);ctx.lineTo(px-6,py-24);ctx.lineTo(px+6,py-24);ctx.closePath();ctx.fill()}
+  ctx.font='600 12px Barlow,sans-serif';ctx.lineWidth=3;ctx.strokeStyle='#0d2420';const lab=f.toFixed(1),tx=Math.min(L+pw-20,Math.max(L+20,x));ctx.strokeText(lab,tx,T+ph-10);ctx.fillStyle='#ffd84d';ctx.fillText(lab,tx,T+ph-10);ctx.font='12px Barlow,sans-serif'}
  eqList().forEach((e,n)=>{if(e.f<cfg.a||e.f>cfg.b)return;const x=X(e.f*1e6),v=lvl(e.f),b=!isNaN(v)&&v-floor>cfg.thr,c=b?'#ff5a36':'#3fcf95';ctx.strokeStyle=c;ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(x,T);ctx.lineTo(x,T+ph);ctx.stroke();
   ctx.font='600 12px Barlow,sans-serif';ctx.lineWidth=3;ctx.strokeStyle='#0d2420';const tx=Math.min(L+pw-32,Math.max(L+32,x)),ty=T+12+(n%4)*15,lab=e.name.slice(0,12);ctx.strokeText(lab,tx,ty);ctx.fillStyle=c;ctx.fillText(lab,tx,ty);ctx.font='12px Barlow,sans-serif'});
  if(!vals.length){ctx.fillStyle='#9fc2b7';ctx.textAlign='center';ctx.fillText(dev?'Tocá "Empezar barrido"':'Conectá el dongle o probá sin dongle',L+pw/2,T+ph/2)}}
@@ -295,7 +323,7 @@ $('#dl').addEventListener('click',()=>{const d=new Date(),p=n=>String(n).padStar
 $('#cp').addEventListener('click',e=>{const b=e.currentTarget,o=b.textContent;navigator.clipboard.writeText(csv()).then(()=>b.textContent='Copiado',()=>b.textContent='No se pudo copiar').finally(()=>setTimeout(()=>b.textContent=o,1600))});
 
 // ---------- inicio ----------
-$('#fa').value=cfg.a;$('#fb').value=cfg.b;$('#gain').value=cfg.gain;$('#gv').textContent=cfg.gain+' dB';$('#agc').checked=cfg.agc;$('#gain').disabled=cfg.agc;$('#ppm').value=cfg.ppm;$('#eq').value=eqText;
+$('#fa').value=cfg.a;$('#fb').value=cfg.b;$('#gain').value=cfg.gain;$('#gv').textContent=cfg.gain+' dB';$('#agc').checked=cfg.agc;$('#gain').disabled=cfg.agc;$('#ppm').value=cfg.ppm;$('#eq').value=eqText;$('#marks').value=cfg.marks||'';
 if(!('usb' in navigator))err('Este navegador no puede usar el USB. Abrí esta página en Chrome (Android o PC). Mientras, podés tocar "Probar sin dongle".');
 initGrid();
 }
