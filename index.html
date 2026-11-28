@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>RF limpio · Escáner</title>
-<meta name="theme-color" content="#0d2420">
+<meta name="theme-color" content="#0d2420"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -17,6 +17,7 @@ h1,h2,h3{font-family:"Barlow Condensed",sans-serif;line-height:1.05;margin:0 0 .
 h1{font-size:clamp(30px,6vw,44px)}h3{font-size:22px}
 header{background:var(--head);color:#e6f2ee;padding:18px max(5vw,16px)}
 header p{margin:0 0 12px;color:#a9c7bd}
+.tabs{display:flex;gap:6px;margin:0 0 12px}.tabs a{color:#cfe3dc;text-decoration:none;font:600 16px "Barlow Condensed",sans-serif;padding:8px 14px;border-radius:99px;border:1px solid rgba(255,255,255,.25);min-height:40px;display:inline-flex;align-items:center}.tabs a.on{background:#7fe0c4;color:#06201a;border-color:#7fe0c4}
 .band{padding:16px max(5vw,16px);max-width:1100px;margin:0 auto}
 .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .state{font-weight:600;padding:4px 12px;border-radius:99px;background:rgba(255,255,255,.1);font-size:14px}
@@ -62,6 +63,7 @@ a{color:var(--acc)}
 @media(max-width:600px){table{font-size:14px}}
 </style></head><body>
 <header>
+<nav class="tabs"><a class="on" href="index.html">Escáner</a><a href="coordinacion.html">Coordinación</a></nav>
 <h1>RF limpio · Escáner</h1>
 <p>Conectá tu RTL-SDR, elegí un rango y mirá en vivo qué está ocupado y qué está libre.</p>
 <div class="bar"><button type="button" id="conn">Conectar dongle</button><button type="button" class="ghost" id="all">Buscar entre todos los USB</button><button type="button" class="ghost" id="demo">Probar sin dongle</button><span class="state" id="state">Sin conectar</span></div>
@@ -106,10 +108,10 @@ a{color:var(--acc)}
 </div>
 
 <div class="card">
-<h3>Pasar el escaneo a RF limpio</h3>
-<p>Descargá el archivo y cargalo en RF limpio, pestaña Espectro, con el botón "Cargar escaneo". Ahí "Sugerir frecuencias" ya usa lo que midió el dongle.</p>
-<div class="btns"><button type="button" id="dl" disabled>Descargar escaneo (.csv)</button><button type="button" class="ghost" id="cp" disabled>Copiar como texto</button></div>
-<p class="note"><a href="https://claude.ai/artifact/SowtsaNrD64PsTfMwyG2Vq">Abrir RF limpio</a></p>
+<h3>Pasar el escaneo a Coordinación</h3>
+<p>"Enviar a Coordinación" suma este barrido a los anteriores y abre la pestaña de frecuencias, donde "Sugerir frecuencias" ya usa lo que midió el dongle.</p>
+<div class="btns"><button type="button" id="send" disabled>Enviar a Coordinación</button><button type="button" class="ghost" id="dl" disabled>Descargar (.csv)</button><button type="button" class="ghost" id="cp" disabled>Copiar como texto</button></div>
+<p class="note" id="sendmsg"></p>
 </div>
 
 <div class="card">
@@ -279,7 +281,7 @@ function refresh(){if(!grid)return;if(grid.cnt)calcFloor();const has=grid.cnt>0,
  const tvs=[];for(let n=14;n<=51;n++){const lo=470+(n-14)*6,hi=lo+6;if(hi<=cfg.a||lo>=cfg.b)continue;let sm=0,c=0;if(has)for(let f=lo+.5;f<=hi-.5;f+=.025){const i=kOf(f);if(i>=0&&i<grid.n&&!isNaN(grid.av[i])){sm+=grid.av[i];c++}}
   const d=c?sm/c-floor:0;tvs.push(`<div class="tv ${c?(d>cfg.thr?'occ':'free'):''}" title="${lo}–${hi} MHz">${n}<small>${c?(d>cfg.thr?'+'+d.toFixed(0):'libre'):'—'}</small></div>`)}
  $('#tvg').innerHTML=tvs.join('')||'<p class="mute">El rango no incluye canales de TV.</p>';
- markRes();$('#dl').disabled=$('#cp').disabled=!has;$('#thr').value=cfg.thr;$('#tv').textContent=cfg.thr+' dB';draw()}
+ markRes();$('#dl').disabled=$('#cp').disabled=$('#send').disabled=!has;$('#thr').value=cfg.thr;$('#tv').textContent=cfg.thr+' dB';draw()}
 
 // ---------- dibujo ----------
 const cv=$('#cv'),ctx=cv.getContext('2d');let geo=null;
@@ -322,10 +324,18 @@ $('#dl').addEventListener('click',()=>{const d=new Date(),p=n=>String(n).padStar
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv()],{type:'text/csv'}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)});
 $('#cp').addEventListener('click',e=>{const b=e.currentTarget,o=b.textContent;navigator.clipboard.writeText(csv()).then(()=>b.textContent='Copiado',()=>b.textContent='No se pudo copiar').finally(()=>setTimeout(()=>b.textContent=o,1600))});
 
+$('#send').addEventListener('click',()=>{if(!grid||!grid.cnt)return;const m=new Map();
+ try{const o=JSON.parse(localStorage.getItem('rfl-scan')||'null');if(o&&o.src!=='ejemplo')o.f.forEach((k,i)=>m.set(k,[o.mx[i],o.av[i]]))}catch(e){}
+ for(let i=0;i<grid.n;i++){if(isNaN(grid.mx[i]))continue;m.set(Math.round((grid.a+i*BIN)/1000),[+grid.mx[i].toFixed(1),+grid.av[i].toFixed(1)])}
+ const ks=[...m.keys()].sort((x,y)=>x-y),d=new Date();
+ try{localStorage.setItem('rfl-scan',JSON.stringify({f:ks,mx:ks.map(k=>m.get(k)[0]),av:ks.map(k=>m.get(k)[1]),src:`Escáner ${d.toLocaleDateString('es-AR')} ${d.toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'})}`}));location.href='coordinacion.html#espectro'}
+ catch(e){$('#sendmsg').textContent='No se pudo guardar el barrido en este dispositivo. Usá "Descargar".'}});
+
 // ---------- inicio ----------
 $('#fa').value=cfg.a;$('#fb').value=cfg.b;$('#gain').value=cfg.gain;$('#gv').textContent=cfg.gain+' dB';$('#agc').checked=cfg.agc;$('#gain').disabled=cfg.agc;$('#ppm').value=cfg.ppm;$('#eq').value=eqText;$('#marks').value=cfg.marks||'';
 if(!('usb' in navigator))err('Este navegador no puede usar el USB. Abrí esta página en Chrome (Android o PC). Mientras, podés tocar "Probar sin dongle".');
 initGrid();
 }
 </script>
+<script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))</script>
 </body></html>
