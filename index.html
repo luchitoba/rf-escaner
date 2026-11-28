@@ -64,8 +64,8 @@ a{color:var(--acc)}
 <header>
 <h1>RF limpio · Escáner</h1>
 <p>Conectá tu RTL-SDR, elegí un rango y mirá en vivo qué está ocupado y qué está libre.</p>
-<div class="bar"><button type="button" id="conn">Conectar dongle</button><button type="button" class="ghost" id="demo">Probar sin dongle</button><span class="state" id="state">Sin conectar</span></div>
-<div class="msg" id="msg"></div>
+<div class="bar"><button type="button" id="conn">Conectar dongle</button><button type="button" class="ghost" id="all">Buscar entre todos los USB</button><button type="button" class="ghost" id="demo">Probar sin dongle</button><span class="state" id="state">Sin conectar</span></div>
+<div class="msg" id="msg"></div><p class="note" id="devinfo" style="color:#a9c7bd;margin:8px 0 0"></p>
 </header>
 <main class="band">
 <div class="fig" id="fig"><canvas id="cv" aria-label="Espectro barrido en vivo"></canvas></div>
@@ -199,13 +199,21 @@ async function loop(){running=true;stopReq=false;$('#run').textContent='Parar';s
  running=false;$('#run').textContent='Empezar barrido';if(dev)say(fake?'Simulación lista':'Conectado','on');draw()}
 async function setup(){await dev.setSampleRate(FS);await dev.setFrequencyCorrection(+cfg.ppm||0);await dev.setGain(cfg.agc?null:+cfg.gain)}
 
-$('#conn').addEventListener('click',async()=>{err('');
+const IDS=[[0x0bda,0x2832],[0x0bda,0x2838],[0x0413,0x6680],[0x0413,0x6f0f],[0x0458,0x707f],[0x0ccd,0x00a9],[0x0ccd,0x00b3],[0x0ccd,0x00b4],[0x0ccd,0x00b5],[0x0ccd,0x00b7],[0x0ccd,0x00b8],[0x0ccd,0x00b9],[0x0ccd,0x00c0],[0x0ccd,0x00c6],[0x0ccd,0x00d3],[0x0ccd,0x00d7],[0x0ccd,0x00e0],[0x1554,0x5020],[0x15f4,0x0131],[0x15f4,0x0133],[0x185b,0x0620],[0x185b,0x0650],[0x185b,0x0680],[0x1b80,0xd393],[0x1b80,0xd394],[0x1b80,0xd395],[0x1b80,0xd397],[0x1b80,0xd398],[0x1b80,0xd39d],[0x1b80,0xd3a4],[0x1b80,0xd3a8],[0x1b80,0xd3af],[0x1b80,0xd3b0],[0x1d19,0x1101],[0x1d19,0x1102],[0x1d19,0x1103],[0x1d19,0x1104],[0x1f4d,0xa803],[0x1f4d,0xb803],[0x1f4d,0xc803],[0x1f4d,0xd286],[0x1f4d,0xd803]].map(([v,p])=>({vendorId:v,productId:p}));
+const hex=n=>n.toString(16).padStart(4,'0');
+async function connect(all){err('');
  if(!('usb' in navigator)){err('Este navegador no puede usar el USB. Abrí esta página en Chrome, en un Android o en la PC. En iPhone no funciona.');return}
  if(!window.isSecureContext){err('La página tiene que abrirse desde una dirección https.');return}
- try{say('Conectando…');const lib=await libP;if(!provider)provider=new lib.RTL2832U_Provider();if(dev&&!fake){try{await dev.close()}catch(e){}}
+ let usbDev=null;
+ try{say('Buscando…');usbDev=await navigator.usb.requestDevice({filters:all?[]:IDS})}
+ catch(e){say('Sin conectar','err');err(all?'Chrome no ve ningún aparato USB. Revisá el adaptador OTG: desenchufá y volvé a enchufar el dongle, y si Android pregunta con qué app abrirlo, tocá Cancelar. Si tu celular tiene una opción "OTG" en Ajustes, activala.':'No apareció ningún dongle conocido. Probá con "Buscar entre todos los USB".');return}
+ $('#devinfo').textContent=`Aparato elegido: ${usbDev.productName||'sin nombre'} · ${usbDev.manufacturerName||''} · ID ${hex(usbDev.vendorId)}:${hex(usbDev.productId)}`;
+ try{say('Conectando…');const lib=await libP;if(dev&&!fake){try{await dev.close()}catch(e){}}
+  provider=new lib.RTL2832U_Provider({webusb:{requestDevice:async()=>usbDev,getDevices:async()=>[usbDev]}});
   dev=await provider.get();fake=false;await setup();say('Conectado','on');$('#run').disabled=false;initGrid()}
  catch(e){dev=null;say('Sin conectar','err');const t=String(e&&e.message||e);
-  err(/No device selected|NotFound/i.test(t)?'No elegiste el dongle en la ventana. Tocá Conectar y seleccionalo.':/Unable to claim|Access denied|SecurityError|NetworkError/i.test(t)?'El dongle está ocupado o sin permiso. Cerrá otras apps SDR; en Windows revisá el driver WinUSB (Zadig).':/import|fetch|module|librer/i.test(t)?'No se pudo cargar el programa que maneja el dongle. Revisá la conexión a Internet y recargá la página.':'No se pudo conectar: '+t)}});
+  err(/unsupported tuner/i.test(t)?'Chrome ve el dongle, pero su sintonizador no es R820T ni R828D, que son los que maneja este escáner. Mandame el ID que aparece arriba.':/No device selected|NotFound/i.test(t)?'No elegiste el dongle en la ventana. Tocá Conectar y seleccionalo.':/Unable to claim|Access denied|SecurityError|NetworkError/i.test(t)?'El dongle está ocupado o sin permiso. Cerrá otras apps SDR; en Windows revisá el driver WinUSB (Zadig).':/import|fetch|module|librer/i.test(t)?'No se pudo cargar el programa que maneja el dongle. Revisá la conexión a Internet y recargá la página.':'No se pudo conectar: '+t)}}
+$('#conn').addEventListener('click',()=>connect(false));$('#all').addEventListener('click',()=>connect(true));
 $('#demo').addEventListener('click',async()=>{err('');if(running){stopReq=true;while(running)await new Promise(z=>setTimeout(z,50))}dev=FakeDev();fake=true;await setup();say('Simulación lista','on');$('#run').disabled=false;initGrid();loop()});
 $('#run').addEventListener('click',async()=>{if(running){stopReq=true;return}if(!dev)return;try{await setup()}catch(e){}loop()});
 $('#clr').addEventListener('click',()=>{if(grid){grid.mx.fill(NaN);grid.av.fill(NaN);grid.cnt=0;refresh()}});
