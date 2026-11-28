@@ -146,7 +146,7 @@ M.8-E.1 (L2): 669.500 MHz`;
 let cfg=Object.assign({a:626,b:668,gain:25,agc:false,ppm:0,thr:10},LS.get('cfg',{}));
 let eqText=LS.get('eq',DEFEQ);
 let provider=null,dev=null,fake=false,running=false,stopReq=false;
-let grid=null; // {a,b,n,cur,mx,av,cnt,ref}
+let grid=null,pend=false,usbDev=null,retries=0; // {a,b,n,cur,mx,av,cnt,ref}
 let floor=0,lastPos=null;
 
 // ---------- librería ----------
@@ -186,6 +186,7 @@ function eqList(){return eqText.split(/\n/).map(l=>{const m=l.match(/^\s*(.+?)\s
 async function sweepOnce(){const g=grid,centers=[];for(let c=g.a-STEP;c<=g.b+STEP;c+=STEP)centers.push(c);
  g.cur.fill(NaN);
  for(let ci=0;ci<centers.length;ci++){if(stopReq)return false;const c=centers[ci];
+  if(pend){pend=false;await setup()}
   await dev.setCenterFrequency(Math.round(c));await dev.resetBuffer();await dev.readSamples(8192);
   const blk=await dev.readSamples(N*SEG);const ctr=blk&&blk.frequency?blk.frequency:c;const p=psd(new Uint8Array(blk.data));
   for(let k=0;k<N;k++){const off=(k<N/2?k:k-N)*FS/N;if(Math.abs(off)>USE||Math.abs(off)<DCX)continue;const i=Math.round((ctr+off-g.a)/BIN);if(i<0||i>=g.n)continue;if(!(p[k]<=g.cur[i]))g.cur[i]=p[k]}
@@ -193,9 +194,12 @@ async function sweepOnce(){const g=grid,centers=[];for(let c=g.a-STEP;c<=g.b+STE
  for(let i=0;i<g.n;i++)if(isNaN(g.cur[i])){g.cur[i]=!isNaN(g.cur[i-1])?g.cur[i-1]:g.cur[i+1]}
  g.cnt++;for(let i=0;i<g.n;i++){const v=g.cur[i];if(isNaN(v))continue;g.mx[i]=isNaN(g.mx[i])?v:Math.max(g.mx[i],v);g.av[i]=isNaN(g.av[i])?v:g.av[i]+(v-g.av[i])/Math.min(g.cnt,20)}
  lastPos=null;return true}
+async function reopen(){try{await dev.close()}catch(e){}try{if(usbDev.opened)await usbDev.close()}catch(e){}try{await usbDev.open();await usbDev.reset()}catch(e){}try{if(usbDev.opened)await usbDev.close()}catch(e){}
+ await new Promise(z=>setTimeout(z,700));const lib=await libP;provider=new lib.RTL2832U_Provider({webusb:{requestDevice:async()=>usbDev,getDevices:async()=>[usbDev]}});dev=await provider.get();await setup()}
 async function loop(){running=true;stopReq=false;$('#run').textContent='Parar';say(fake?'Simulación barriendo':'Barriendo','on');
- try{while(!stopReq){const ok=await sweepOnce();if(!ok)break;refresh()}}
- catch(e){err('Se cortó la lectura del dongle: '+(e&&e.message||e)+'. Desenchufalo, volvé a enchufarlo y tocá Conectar.');say('Error','err');dev=null;$('#run').disabled=true}
+ while(!stopReq){try{const ok=await sweepOnce();if(!ok)break;retries=0;refresh()}
+  catch(e){const t=String(e&&e.message||e);if(fake||!usbDev||retries>=3){err('Se cortó la lectura del dongle ('+t+'). Desenchufalo, volvé a enchufarlo y tocá Conectar. Si se repite, probá otro puerto USB sin alargue ni hub.');say('Error','err');dev=null;$('#run').disabled=true;break}
+   retries++;say('Reconectando ('+retries+')…');try{await reopen();say('Barriendo','on')}catch(e2){}}}
  running=false;$('#run').textContent='Empezar barrido';if(dev)say(fake?'Simulación lista':'Conectado','on');draw()}
 async function setup(){await dev.setSampleRate(FS);await dev.setFrequencyCorrection(+cfg.ppm||0);await dev.setGain(cfg.agc?null:+cfg.gain)}
 
@@ -204,7 +208,6 @@ const hex=n=>n.toString(16).padStart(4,'0');
 async function connect(all){err('');
  if(!('usb' in navigator)){err('Este navegador no puede usar el USB. Abrí esta página en Chrome, en un Android o en la PC. En iPhone no funciona.');return}
  if(!window.isSecureContext){err('La página tiene que abrirse desde una dirección https.');return}
- let usbDev=null;
  try{say('Buscando…');usbDev=await navigator.usb.requestDevice({filters:all?[]:IDS})}
  catch(e){say('Sin conectar','err');err(all?'Chrome no ve ningún aparato USB. Revisá el adaptador OTG: desenchufá y volvé a enchufar el dongle, y si Android pregunta con qué app abrirlo, tocá Cancelar. Si tu celular tiene una opción "OTG" en Ajustes, activala.':'No apareció ningún dongle conocido. Probá con "Buscar entre todos los USB".');return}
  $('#devinfo').textContent=`Aparato elegido: ${usbDev.productName||'sin nombre'} · ${usbDev.manufacturerName||''} · ID ${hex(usbDev.vendorId)}:${hex(usbDev.productId)}`;
@@ -223,9 +226,10 @@ $('#presets').innerHTML=PRESETS.map(p=>`<button type="button" data-a="${p[1]}" d
 $('#presets').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b)changeRange(b.dataset.a,b.dataset.b)});
 $('#fa').addEventListener('change',e=>changeRange(e.target.value,cfg.b));$('#fb').addEventListener('change',e=>changeRange(cfg.a,e.target.value));
 $('#gain').addEventListener('input',e=>{cfg.gain=+e.target.value;$('#gv').textContent=cfg.gain+' dB';LS.set('cfg',cfg)});
-$('#gain').addEventListener('change',async()=>{if(dev&&!cfg.agc)try{await dev.setGain(+cfg.gain)}catch(e){}});
-$('#agc').addEventListener('change',async e=>{cfg.agc=e.target.checked;LS.set('cfg',cfg);$('#gain').disabled=cfg.agc;if(dev)try{await dev.setGain(cfg.agc?null:+cfg.gain)}catch(e){}});
-$('#ppm').addEventListener('change',async e=>{cfg.ppm=+e.target.value||0;LS.set('cfg',cfg);if(dev)try{await dev.setFrequencyCorrection(cfg.ppm)}catch(e){}});
+const applySet=async()=>{if(!dev)return;if(running){pend=true;return}try{await setup()}catch(e){}};
+$('#gain').addEventListener('change',applySet);
+$('#agc').addEventListener('change',e=>{cfg.agc=e.target.checked;LS.set('cfg',cfg);$('#gain').disabled=cfg.agc;applySet()});
+$('#ppm').addEventListener('change',e=>{cfg.ppm=+e.target.value||0;LS.set('cfg',cfg);applySet()});
 $('#thr').addEventListener('input',e=>{cfg.thr=+e.target.value;LS.set('cfg',cfg);refresh()});
 $('#eq').addEventListener('input',e=>{eqText=e.target.value;LS.set('eq',eqText);refresh()});
 
