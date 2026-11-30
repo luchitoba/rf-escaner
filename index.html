@@ -67,70 +67,59 @@ td.n{text-align:right;white-space:nowrap}
 .note{font-size:14px;color:var(--mute)}
 .msg{margin:10px 0 0;padding:10px 12px;border-radius:10px;background:color-mix(in srgb,var(--bad) 14%,transparent);display:none}
 .msg.show{display:block}
+.msg.amber{background:color-mix(in srgb,var(--warn) 18%,transparent)}
+.hero h2{font-size:30px;margin:0 0 6px}.steps{margin:0 0 6px;padding-left:20px}.steps li{margin:4px 0}
+#auto{min-height:52px;font-size:18px;padding:10px 26px}
+.btnlink{display:inline-flex;align-items:center;min-height:48px;padding:8px 20px;border-radius:10px;background:var(--acc);color:var(--bg);font-weight:600;text-decoration:none}
+details.adv{margin-top:14px}details.adv summary{cursor:pointer;font:600 20px "Barlow Condensed",sans-serif;min-height:40px;display:flex;align-items:center}details.adv h3{margin-top:18px;font-size:19px}
 ol{padding-left:20px;margin:0}ol li{margin:5px 0}
 a{color:var(--acc)}
 @media(max-width:600px){table{font-size:14px}}
 </style></head><body>
 <header>
-<div class="top"><nav class="tabs"><a class="on" href="index.html">Escáner</a><a href="coordinacion.html">Coordinación</a></nav>
+<div class="top"><nav class="tabs"><a class="on" href="index.html">1 · Escanear</a><a href="coordinacion.html">2 · Coordinar</a></nav>
 <span class="state off" id="state" role="status"><i class="led"></i><span id="stxt">Desconectado</span></span></div>
 <h1>RF limpio · Escáner</h1>
-<p>Conectá tu RTL-SDR, elegí un rango y mirá qué está ocupado y qué está libre.</p>
+<p>Conectá el dongle y escaneá las bandas de tus equipos.</p>
 <div class="acts"><button type="button" id="conn">Conectar</button><button type="button" class="ghost" id="all">Otros USB</button><button type="button" class="ghost" id="demo">Simular</button></div>
 <div class="msg" id="msg"></div><p class="note" id="devinfo" style="color:#a9c7bd;margin:8px 0 0"></p>
 </header>
 <main class="band">
-<div class="card" style="margin-bottom:12px">
-<div class="row" style="margin:0"><label style="flex:3 1 220px">Marcar frecuencias conocidas (MHz, separadas por coma)<input id="marks" inputmode="decimal" placeholder="Ej: 89.9, 95.1, 105.5"></label><button type="button" class="ghost" id="mclr">Quitar</button></div>
-<div id="mres" class="note" style="margin-top:8px">Escribí la frecuencia de una radio que conozcas y barré ese rango: el escáner te dice si el pico cae donde tiene que caer.</div>
+<div class="card hero">
+<h2>Escanear todo</h2>
+<ol class="steps"><li>Apagá todos los transmisores: micrófonos, bodypacks y la base del in-ear.</li><li>Dejá el dongle junto a las antenas de los receptores.</li><li>Tocá <b>Escanear todo</b> y esperá. Barre una por una las bandas de tus equipos y al terminar lo manda solo a Coordinar.</li></ol>
+<div class="btns"><button type="button" id="auto" disabled>Escanear todo</button><button type="button" class="ghost" id="autostop" hidden>Parar</button></div>
+<p class="note" id="autoinfo">Primero tocá Conectar.</p>
+<div class="msg amber" id="gwarn"></div>
+<div id="autodone" hidden><p class="ok" id="autodonetxt"></p><a class="btnlink" href="coordinacion.html#frecuencias">Ir a Coordinar →</a></div>
 </div>
 <div class="fig" id="fig"><canvas id="cv" aria-label="Espectro barrido en vivo"></canvas></div>
 <div class="prog"><i id="prog"></i></div>
 <div class="read" id="read">Tocá el espectro para leer frecuencia y nivel.</div>
-<div class="legend"><span><i style="background:#cfe9e0"></i>Barrido actual</span><span><i style="background:#7fe0c4"></i>Máximo</span><span><i style="background:rgba(47,160,130,.7)"></i>Promedio</span><span><i style="background:#8d9a96"></i>Referencia</span><span><i style="background:#3fcf95"></i>Tus frecuencias</span><span><i style="background:#ff5a36"></i>Zona reservada</span><span><i style="background:#ffd84d"></i>Frecuencia marcada</span></div>
-
-<div class="grid">
-<div class="card">
-<h3>Rango y ajustes</h3>
+<div class="legend"><span><i style="background:#7fe0c4"></i>Máximo</span><span><i style="background:rgba(47,160,130,.7)"></i>Promedio</span><span><i style="background:#3fcf95"></i>Tus equipos</span><span><i style="background:#ff5a36"></i>Zona reservada</span></div>
+<div class="card" style="margin-top:12px">
+<h3 id="eqtitle">Tus equipos</h3>
+<table><thead><tr><th>Equipo</th><th>MHz</th><th>Nivel</th><th>Estado</th></tr></thead><tbody id="eqtab"></tbody></table>
+<p class="note">La lista sale de Coordinar → Equipos.</p>
+</div>
+<details class="card adv">
+<summary>Escaneo manual y ajustes</summary>
+<h3>Ganancia del dongle</h3>
+<div class="row"><label>Ganancia: <b id="gv"></b><input id="gain" type="range" min="0" max="49" step="1"></label><label class="chk"><input type="checkbox" id="agc"> Automática</label></div>
+<p class="note">Entre 20 y 30 va bien. "Escanear todo" la baja sola si el dongle se satura.</p>
+<h3>Escaneo manual</h3>
 <div class="chips" id="presets"></div>
 <div class="row"><label>Desde MHz<input id="fa" type="number" inputmode="decimal" step="0.1"></label><label>Hasta MHz<input id="fb" type="number" inputmode="decimal" step="0.1"></label></div>
-<div class="row"><label>Ganancia del dongle: <b id="gv"></b><input id="gain" type="range" min="0" max="49" step="1"></label><label class="chk"><input type="checkbox" id="agc"> Automática</label></div>
-<div class="row"><label>Corrección ppm<input id="ppm" type="number" inputmode="numeric" step="1"></label><label>Umbral sobre el piso: <b id="tv"></b><input id="thr" type="range" min="4" max="20" step="1"></label></div>
 <div class="btns"><button type="button" id="run" disabled>Empezar barrido</button><button type="button" class="ghost" id="clr">Borrar picos</button><button type="button" class="ghost" id="ref">Guardar como referencia</button></div>
-<p class="note" id="sweepinfo">Ganancia entre 20 y 30 es un buen punto de partida. Si subís mucho, el dongle se satura y muestra señales que no existen.</p>
-</div>
-
-<div class="card">
-<h3 id="eqtitle">Tus frecuencias</h3>
-<table><thead><tr><th>Equipo</th><th>MHz</th><th>Nivel</th><th>Estado</th></tr></thead><tbody id="eqtab"></tbody></table>
-<p class="note">Escaneá con todos los transmisores apagados: así cada frecuencia muestra lo que hay en el aire y no tu propio equipo.</p>
-</div>
-
-<div class="card">
-<h3>Huecos libres en el rango</h3>
-<div id="gaps"><p class="mute">Todavía no hay barrido.</p></div>
-</div>
-
-<div class="card">
-<h3>Canales de TV en el rango</h3>
-<div class="tvg" id="tvg"></div>
-<p class="note">Verde: libre. Rojo: ocupado (número: dB promedio sobre el piso).</p>
-</div>
-
-<div class="card">
-<h3>Pasar el escaneo a Coordinación</h3>
-<p>"Enviar a Coordinación" suma este barrido a los anteriores y abre la pestaña de frecuencias, donde "Sugerir frecuencias" ya usa lo que midió el dongle.</p>
-<div class="btns"><button type="button" id="send" disabled>Enviar a Coordinación</button><button type="button" class="ghost" id="dl" disabled>Descargar (.csv)</button><button type="button" class="ghost" id="cp" disabled>Copiar como texto</button></div>
+<div class="btns"><button type="button" class="ghost" id="send" disabled>Enviar a Coordinar</button><button type="button" class="ghost" id="dl" disabled>Descargar (.csv)</button><button type="button" class="ghost" id="cp" disabled>Copiar como texto</button></div>
 <p class="note" id="sendmsg"></p>
-</div>
-
-<div class="card">
-<h3>Tus equipos</h3>
-<p class="note">Una línea por equipo. Podés pegar la lista que copia RF limpio con "Copiar lista".</p>
-<textarea id="eq" spellcheck="false"></textarea>
-</div>
-
-</div>
+<p class="note" id="sweepinfo"></p>
+<h3>Calibrar el dongle</h3>
+<div class="row"><label style="flex:3 1 220px">Radios FM conocidas (MHz, separadas por coma)<input id="marks" inputmode="decimal" placeholder="Ej: 89.9, 95.1, 105.5"></label><button type="button" class="ghost" id="mclr">Quitar</button></div>
+<div id="mres" class="note"></div>
+<h3>Avanzado</h3>
+<div class="row"><label>Corrección ppm<input id="ppm" type="number" inputmode="numeric" step="1"></label><label>Umbral sobre el piso: <b id="tv"></b><input id="thr" type="range" min="4" max="20" step="1"></label></div>
+</details>
 </main>
 
 <script>
@@ -141,20 +130,11 @@ const LS={get(k,d){try{const v=localStorage.getItem('rfe-'+k);return v?JSON.pars
 const FS=2048000,N=1024,SEG=32,USE=850000,DCX=12000,STEP=800000,BIN=25000;
 const RES=[[450,470,'Red móvil 450'],[608,614,'Canal 37'],[698,748,'4G: celulares'],[758,806,'4G: antenas'],[824,894,'Celular 850']];
 const PRESETS=[['Sennheiser B',626,668],['Sennheiser C',734,776],['Shure H8',518,542],['Shure M15',662,686],['Todos tus equipos',516,778],['TV',470,698]];
-const DEFEQ=`MIC MANO: 740.725 MHz
-MIC-1: 752.550 MHz
-MIC-3: 626.000 MHz
-MIC LUCHO: 635.425 MHz
-MIC-2: 644.550 MHz
-LINEA ORDENES (in-ear): 629.450 MHz
-MIC-4 (b4): 536.150 MHz
-MIC 9 (A1): 662.400 MHz
-M.8-E.1 (L2): 669.500 MHz`;
+
 let cfg=Object.assign({a:626,b:668,gain:25,agc:false,ppm:0,thr:10,marks:''},LS.get('cfg',{}));
-let eqText=LS.get('eq',DEFEQ);
 let provider=null,dev=null,fake=false,running=false,stopReq=false;
 let grid=null,pend=false,usbDev=null,retries=0; // {a,b,n,cur,mx,av,cnt,ref}
-let floor=0,lastPos=null;
+let floor=0,lastPos=null,clipN=0,clipT=0,autoOn=false;const CLIP=.002,SWEEPS=6;
 
 // ---------- librería ----------
 const libP=(async()=>{let last;for(const u of['https://esm.sh/@jtarrio/webrtlsdr@3.0.6/rtlsdr.js','https://cdn.jsdelivr.net/npm/@jtarrio/webrtlsdr@3.0.6/dist/rtlsdr.js/+esm']){try{const m=await import(u);if(m.RTL2832U_Provider)return m}catch(e){last=e}}throw last||new Error('sin librería')})();
@@ -168,7 +148,7 @@ for(let i=0;i<N/2;i++){cosT[i]=Math.cos(2*Math.PI*i/N);sinT[i]=-Math.sin(2*Math.
 function fft(re,im){for(let i=0;i<N;i++){const j=rev[i];if(j>i){let t=re[i];re[i]=re[j];re[j]=t;t=im[i];im[i]=im[j];im[j]=t}}
  for(let size=2;size<=N;size<<=1){const h=size>>1,st=N/size;for(let i=0;i<N;i+=size)for(let j=0;j<h;j++){const k=j*st,c=cosT[k],s=sinT[k],a=i+j,b=a+h;const tr=re[b]*c-im[b]*s,ti=re[b]*s+im[b]*c;re[b]=re[a]-tr;im[b]=im[a]-ti;re[a]+=tr;im[a]+=ti}}}
 const re=new Float64Array(N),im=new Float64Array(N);
-function psd(u8){const acc=new Float64Array(N),segs=Math.floor(u8.length/(2*N));
+function psd(u8){const acc=new Float64Array(N),segs=Math.floor(u8.length/(2*N));for(let i=0;i<u8.length;i++){const v=u8[i];if(v<=1||v>=254)clipN++}clipT+=u8.length;
  for(let s=0;s<segs;s++){const o=s*2*N;let mi=0,mq=0;for(let i=0;i<N;i++){mi+=u8[o+2*i];mq+=u8[o+2*i+1]}mi/=N;mq/=N;
   for(let i=0;i<N;i++){re[i]=(u8[o+2*i]-mi)/127.5*win[i];im[i]=(u8[o+2*i+1]-mq)/127.5*win[i]}fft(re,im);for(let k=0;k<N;k++)acc[k]+=re[k]*re[k]+im[k]*im[k]}
  for(let k=0;k<N;k++)acc[k]=10*Math.log10(acc[k]/Math.max(1,segs)/N+1e-12);return acc}
@@ -187,11 +167,12 @@ const say=(t,cls)=>{const k=cls==='err'?'off':/arriendo|Simulando/i.test(t)?'run
 const err=t=>{const m=$('#msg');m.textContent=t||'';m.classList.toggle('show',!!t)};
 function initGrid(){const a=cfg.a*1e6,b=cfg.b*1e6,n=Math.max(2,Math.round((b-a)/BIN)+1);
  grid={a,b,n,cur:new Float32Array(n).fill(NaN),mx:new Float32Array(n).fill(NaN),av:new Float32Array(n).fill(NaN),cnt:0,ref:grid&&grid.ref&&grid.ref.a===a&&grid.ref.n===n?grid.ref:null};floor=0;refresh()}
-function eqList(){return eqText.split(/\n/).map(l=>{const m=l.match(/^\s*(.+?)\s*(?:\([^)]*\))?\s*:\s*([\d]+[.,]?\d*)\s*MHz/i)||l.match(/^\s*(.+?)[\s;,=:-]+(\d{3}[.,]\d+)\s*(?:MHz)?\s*$/i);if(!m)return null;const f=parseFloat(m[2].replace(',','.'));return isFinite(f)&&f>20&&f<2000?{name:m[1].trim(),f}:null}).filter(Boolean)}
+function eqSys(){try{const s=JSON.parse(localStorage.getItem('rfl-sys3')||'null');return Array.isArray(s)?s:[]}catch(e){return[]}}
+function eqList(){return eqSys().filter(x=>+x.freq>0).map(x=>({name:String(x.name||'?'),f:+x.freq}))}
 
 // ---------- barrido ----------
 async function sweepOnce(){const g=grid,centers=[];for(let c=g.a-STEP;c<=g.b+STEP;c+=STEP)centers.push(c);
- g.cur.fill(NaN);
+ g.cur.fill(NaN);clipN=0;clipT=0;
  for(let ci=0;ci<centers.length;ci++){if(stopReq)return false;const c=centers[ci];
   if(pend){pend=false;await setup()}
   await dev.setCenterFrequency(Math.round(c));await dev.resetBuffer();await dev.readSamples(8192);
@@ -200,14 +181,32 @@ async function sweepOnce(){const g=grid,centers=[];for(let c=g.a-STEP;c<=g.b+STE
   lastPos=c;$('#prog').style.width=((ci+1)/centers.length*100).toFixed(1)+'%';if(ci%3===0)draw()}
  for(let i=0;i<g.n;i++)if(isNaN(g.cur[i])){g.cur[i]=!isNaN(g.cur[i-1])?g.cur[i-1]:g.cur[i+1]}
  g.cnt++;for(let i=0;i<g.n;i++){const v=g.cur[i];if(isNaN(v))continue;g.mx[i]=isNaN(g.mx[i])?v:Math.max(g.mx[i],v);g.av[i]=isNaN(g.av[i])?v:g.av[i]+(v-g.av[i])/Math.min(g.cnt,20)}
- lastPos=null;return true}
+ g.clip=clipT?clipN/clipT:0;lastPos=null;return true}
 async function reopen(){try{await dev.close()}catch(e){}try{if(usbDev.opened)await usbDev.close()}catch(e){}try{await usbDev.open();await usbDev.reset()}catch(e){}try{if(usbDev.opened)await usbDev.close()}catch(e){}
  await new Promise(z=>setTimeout(z,700));const lib=await libP;provider=new lib.RTL2832U_Provider({webusb:{requestDevice:async()=>usbDev,getDevices:async()=>[usbDev]}});dev=await provider.get();await setup()}
-async function loop(){running=true;stopReq=false;$('#run').textContent='Parar';say(fake?'Simulando':'Barriendo','on');
- while(!stopReq){try{const ok=await sweepOnce();if(!ok)break;retries=0;refresh()}
-  catch(e){const t=String(e&&e.message||e);if(fake||!usbDev||retries>=3){err('Se cortó la lectura del dongle ('+t+'). Desenchufalo, volvé a enchufarlo y tocá Conectar. Si se repite, probá otro puerto USB sin alargue ni hub.');say('Error','err');dev=null;$('#run').disabled=true;break}
-   retries++;say('Reconectando ('+retries+')…');try{await reopen();say('Barriendo','on')}catch(e2){}}}
+function fatal(t){err('Se cortó la lectura del dongle ('+t+'). Desenchufalo, volvé a enchufarlo y tocá Conectar. Si se repite, revisá que el OTG esté bien metido.');say('Error','err');dev=null;$('#run').disabled=true;$('#auto').disabled=true}
+async function sweepSafe(){for(;;){try{const ok=await sweepOnce();retries=0;return ok}catch(e){const t=String(e&&e.message||e);if(fake||!usbDev||retries>=3){fatal(t);return false}retries++;say('Reconectando ('+retries+')…');try{await reopen();say(fake?'Simulando':'Barriendo','on')}catch(e2){}}}}
+function clipWarn(){const w=$('#gwarn');if(grid&&grid.clip>CLIP){w.textContent=`El dongle se está saturando con la ganancia en ${cfg.gain} dB: bajala en "Escaneo manual y ajustes".`;w.classList.add('show')}else if(!autoOn)w.classList.remove('show')}
+async function loop(){if(autoOn)return;running=true;stopReq=false;$('#run').textContent='Parar';say(fake?'Simulando':'Barriendo','on');
+ while(!stopReq){const ok=await sweepSafe();if(!ok)break;refresh();clipWarn()}
  running=false;lastPos=null;$('#run').textContent='Empezar barrido';if(dev)say(fake?'Simulación':'Conectado','on');draw()}
+async function stopRun(){if(running){stopReq=true;while(running)await new Promise(z=>setTimeout(z,50))}}
+function autoBands(){let r=eqSys().filter(x=>+x.max>+x.min).map(x=>[Math.max(24,Math.floor(+x.min-2)),Math.min(1760,Math.ceil(+x.max+2)),String(x.name||'?')]);
+ if(!r.length)r=PRESETS.slice(0,4).map(p=>[p[1]-2,p[2]+2,p[0]]);r.sort((a,b)=>a[0]-b[0]);const out=[];
+ for(const x of r){const l=out[out.length-1];if(l&&x[0]<=l[1]){l[1]=Math.max(l[1],x[1]);if(!l[2].includes(x[2]))l[2].push(x[2])}else out.push([x[0],x[1],[x[2]]])}return out}
+async function autoScan(){if(!dev||autoOn)return;await stopRun();autoOn=true;stopReq=false;err('');$('#gwarn').classList.remove('show');$('#autodone').hidden=true;$('#auto').disabled=true;$('#autostop').hidden=false;$('#run').disabled=true;
+ const B=autoBands(),notes=[];let ok=true,saved=0;running=true;say(fake?'Simulando':'Barriendo','on');
+ for(let bi=0;bi<B.length&&ok&&!stopReq;bi++){const a=B[bi][0],b=B[bi][1],nm=B[bi][2];cfg.a=a;cfg.b=b;$('#fa').value=a;$('#fb').value=b;initGrid();let lowered=0;
+  for(let n=0;n<SWEEPS&&!stopReq;n++){
+   $('#autoinfo').textContent=`Banda ${bi+1} de ${B.length}: ${a}–${b} MHz (${nm.slice(0,4).join(', ')}${nm.length>4?'…':''}) · vuelta ${n+1} de ${SWEEPS}`;
+   if(!await sweepSafe()){ok=false;break}refresh();
+   if(grid.clip>CLIP&&!cfg.agc&&cfg.gain>8&&lowered<3){cfg.gain=Math.max(8,cfg.gain-6);LS.set('cfg',cfg);$('#gain').value=cfg.gain;$('#gv').textContent=cfg.gain+' dB';try{await setup()}catch(e){}lowered++;notes.push(`bajé la ganancia a ${cfg.gain} dB porque el dongle se saturaba`);initGrid();n=-1}}
+  if(ok&&!stopReq&&grid.cnt){if(saveGrid(saved===0))saved++;else{ok=false;err('No se pudo guardar el escaneo en este celular.')}}}
+ running=false;autoOn=false;lastPos=null;$('#autostop').hidden=true;$('#auto').disabled=!dev;$('#run').disabled=!dev;
+ if(dev)say(fake?'Simulación':'Conectado','on');
+ if(ok&&!stopReq){$('#autoinfo').textContent='';$('#autodonetxt').textContent=`Listo: ${saved} banda${saved>1?'s':''} escaneada${saved>1?'s':''} y enviada${saved>1?'s':''} a Coordinar.`+(notes.length?' Además, '+[...new Set(notes)].pop()+'.':'');$('#autodone').hidden=false}
+ else if(stopReq)$('#autoinfo').textContent=saved?`Escaneo detenido. Las ${saved} banda${saved>1?'s':''} que terminaron ya están en Coordinar.`:'Escaneo detenido.';
+ draw()}
 async function setup(){await dev.setSampleRate(FS);await dev.setFrequencyCorrection(+cfg.ppm||0);await dev.setGain(cfg.agc?null:+cfg.gain)}
 
 const IDS=[[0x0bda,0x2832],[0x0bda,0x2838],[0x0413,0x6680],[0x0413,0x6f0f],[0x0458,0x707f],[0x0ccd,0x00a9],[0x0ccd,0x00b3],[0x0ccd,0x00b4],[0x0ccd,0x00b5],[0x0ccd,0x00b7],[0x0ccd,0x00b8],[0x0ccd,0x00b9],[0x0ccd,0x00c0],[0x0ccd,0x00c6],[0x0ccd,0x00d3],[0x0ccd,0x00d7],[0x0ccd,0x00e0],[0x1554,0x5020],[0x15f4,0x0131],[0x15f4,0x0133],[0x185b,0x0620],[0x185b,0x0650],[0x185b,0x0680],[0x1b80,0xd393],[0x1b80,0xd394],[0x1b80,0xd395],[0x1b80,0xd397],[0x1b80,0xd398],[0x1b80,0xd39d],[0x1b80,0xd3a4],[0x1b80,0xd3a8],[0x1b80,0xd3af],[0x1b80,0xd3b0],[0x1d19,0x1101],[0x1d19,0x1102],[0x1d19,0x1103],[0x1d19,0x1104],[0x1f4d,0xa803],[0x1f4d,0xb803],[0x1f4d,0xc803],[0x1f4d,0xd286],[0x1f4d,0xd803]].map(([v,p])=>({vendorId:v,productId:p}));
@@ -220,15 +219,16 @@ async function connect(all){err('');
  $('#devinfo').textContent=`Aparato elegido: ${usbDev.productName||'sin nombre'} · ${usbDev.manufacturerName||''} · ID ${hex(usbDev.vendorId)}:${hex(usbDev.productId)}`;
  try{say('Conectando…');const lib=await libP;if(dev&&!fake){try{await dev.close()}catch(e){}}
   provider=new lib.RTL2832U_Provider({webusb:{requestDevice:async()=>usbDev,getDevices:async()=>[usbDev]}});
-  dev=await provider.get();fake=false;await setup();say('Conectado','on');$('#run').disabled=false;initGrid()}
+  dev=await provider.get();fake=false;await setup();say('Conectado','on');$('#run').disabled=false;$('#auto').disabled=false;$('#autoinfo').textContent='Listo para escanear.';initGrid()}
  catch(e){dev=null;say('Desconectado','err');const t=String(e&&e.message||e);
   err(/unsupported tuner/i.test(t)?'Chrome ve el dongle, pero su sintonizador no es R820T ni R828D, que son los que maneja este escáner. Mandame el ID que aparece arriba.':/No device selected|NotFound/i.test(t)?'No elegiste el dongle en la ventana. Tocá Conectar y seleccionalo.':/Unable to claim|Access denied|SecurityError|NetworkError/i.test(t)?'El dongle está ocupado o sin permiso. Cerrá otras apps SDR; en Windows revisá el driver WinUSB (Zadig).':/import|fetch|module|librer/i.test(t)?'No se pudo cargar el programa que maneja el dongle. Revisá la conexión a Internet y recargá la página.':'No se pudo conectar: '+t)}}
 $('#conn').addEventListener('click',()=>connect(false));$('#all').addEventListener('click',()=>connect(true));
-$('#demo').addEventListener('click',async()=>{err('');if(running){stopReq=true;while(running)await new Promise(z=>setTimeout(z,50))}dev=FakeDev();fake=true;await setup();say('Simulación','on');$('#run').disabled=false;initGrid();loop()});
-$('#run').addEventListener('click',async()=>{if(running){stopReq=true;return}if(!dev)return;try{await setup()}catch(e){}loop()});
+$('#demo').addEventListener('click',async()=>{err('');if(autoOn)return;await stopRun();dev=FakeDev();fake=true;await setup();say('Simulación','on');$('#run').disabled=false;$('#auto').disabled=false;$('#autoinfo').textContent='Modo simulación: el escaneo usa señales inventadas.';initGrid()});
+$('#auto').addEventListener('click',autoScan);$('#autostop').addEventListener('click',()=>{stopReq=true});
+$('#run').addEventListener('click',async()=>{if(autoOn)return;if(running){stopReq=true;return}if(!dev)return;try{await setup()}catch(e){}loop()});
 $('#clr').addEventListener('click',()=>{if(grid){grid.mx.fill(NaN);grid.av.fill(NaN);grid.cnt=0;refresh()}});
 $('#ref').addEventListener('click',()=>{if(!grid||!grid.cnt)return;grid.ref={a:grid.a,n:grid.n,v:Float32Array.from(grid.mx)};$('#ref').textContent='Referencia guardada';setTimeout(()=>$('#ref').textContent='Guardar como referencia',1600);draw()});
-async function changeRange(a,b){a=+a;b=+b;if(!(b>a))return;cfg.a=Math.max(24,a);cfg.b=Math.min(1760,b);LS.set('cfg',cfg);$('#fa').value=cfg.a;$('#fb').value=cfg.b;const was=running;if(running){stopReq=true;while(running)await new Promise(z=>setTimeout(z,50))}initGrid();if(was&&dev)loop()}
+async function changeRange(a,b){if(autoOn)return;a=+a;b=+b;if(!(b>a))return;cfg.a=Math.max(24,a);cfg.b=Math.min(1760,b);LS.set('cfg',cfg);$('#fa').value=cfg.a;$('#fb').value=cfg.b;const was=running;if(running){stopReq=true;while(running)await new Promise(z=>setTimeout(z,50))}initGrid();if(was&&dev)loop()}
 $('#presets').innerHTML=PRESETS.map(p=>`<button type="button" data-a="${p[1]}" data-b="${p[2]}">${p[0]} · ${p[1]}–${p[2]}</button>`).join('');
 $('#presets').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b)changeRange(b.dataset.a,b.dataset.b)});
 $('#fa').addEventListener('change',e=>changeRange(e.target.value,cfg.b));$('#fb').addEventListener('change',e=>changeRange(cfg.a,e.target.value));
@@ -238,7 +238,6 @@ $('#gain').addEventListener('change',applySet);
 $('#agc').addEventListener('change',e=>{cfg.agc=e.target.checked;LS.set('cfg',cfg);$('#gain').disabled=cfg.agc;applySet()});
 $('#ppm').addEventListener('change',e=>{cfg.ppm=+e.target.value||0;LS.set('cfg',cfg);applySet()});
 $('#thr').addEventListener('input',e=>{cfg.thr=+e.target.value;LS.set('cfg',cfg);refresh()});
-$('#eq').addEventListener('input',e=>{eqText=e.target.value;LS.set('eq',eqText);refresh()});
 
 // ---------- marcas de calibración ----------
 const marks=()=>String(cfg.marks||'').replace(/,\s+/g,' ').split(/[;\s]+/).flatMap(s=>s.includes('.')&&s.includes(',')?s.split(','):[s.replace(',','.')]).map(parseFloat).filter(f=>isFinite(f)&&f>24&&f<1760);
@@ -267,21 +266,13 @@ function lvl(fm,h=100e3){if(!grid||!grid.cnt)return NaN;let v=-Infinity,i0=Math.
 function calcFloor(){const a=Array.from(grid.av).filter(x=>!isNaN(x)).sort((x,y)=>x-y);floor=a.length?a[Math.floor(a.length/2)]:0}
 const resAt=f=>RES.find(r=>f>r[0]&&f<r[1]);
 function refresh(){if(!grid)return;if(grid.cnt)calcFloor();const has=grid.cnt>0,th=floor+cfg.thr;
- $('#sweepinfo').textContent=has?`Barridos: ${grid.cnt} · piso de ruido ${floor.toFixed(0)} dB · rango ${cfg.a}–${cfg.b} MHz`:'Ganancia entre 20 y 30 es un buen punto de partida. Si subís mucho, el dongle se satura y muestra señales que no existen.';
+ $('#sweepinfo').textContent=has?`Barridos: ${grid.cnt} · piso de ruido ${floor.toFixed(0)} dB · rango ${cfg.a}–${cfg.b} MHz`:'';
  const eq=eqList();let bad=0;const inN=eq.filter(e=>e.f>=cfg.a&&e.f<=cfg.b).length;
  $('#eqtab').innerHTML=eq.length?eq.map(e=>{const inR=e.f>=cfg.a&&e.f<=cfg.b,v=inR?lvl(e.f):NaN,r=resAt(e.f);let c='mute',t=inR?'Sin barrido':'Fuera del rango';
   if(inR&&!isNaN(v)){const d=v-floor;if(d>cfg.thr){c='bad';t='Ocupada';bad++}else if(d>cfg.thr/2){c='warn';t='Dudosa'}else{c='ok';t='Limpia'}}
   if(r&&c!=='bad'){c='warn';t+=' · '+r[2]}
-  return`<tr><td>${esc(e.name)}</td><td class="n">${e.f.toFixed(3)}</td><td class="n">${isNaN(v)?'—':((v-floor)>=0?'+':'')+(v-floor).toFixed(0)+' dB'}</td><td class="${c}">${esc(t)}</td></tr>`}).join(''):'<tr><td colspan="4" class="mute">Cargá tus equipos abajo.</td></tr>';
+  return`<tr><td>${esc(e.name)}</td><td class="n">${e.f.toFixed(3)}</td><td class="n">${isNaN(v)?'—':((v-floor)>=0?'+':'')+(v-floor).toFixed(0)+' dB'}</td><td class="${c}">${esc(t)}</td></tr>`}).join(''):'<tr><td colspan="4" class="mute">Cargá tus equipos en Coordinar → Equipos.</td></tr>';
  $('#eqtitle').textContent=has&&!inN?'Ninguno de tus equipos cae en este rango':has?(bad?`${bad} frecuencia${bad>1?'s':''} con señal encima`:'Tus frecuencias en este rango están limpias'):'Tus frecuencias';
- // huecos
- if(has){const out=[];let s=null,l=null;for(let i=0;i<grid.n;i++){const f=(grid.a+i*BIN)/1e6,free=grid.mx[i]<th&&!resAt(f);if(free){if(s===null)s=f;l=f}else if(s!==null){out.push([s,l]);s=null}}if(s!==null)out.push([s,l]);
-  const G=out.filter(g=>g[1]-g[0]>=.4).sort((x,y)=>(y[1]-y[0])-(x[1]-x[0])).slice(0,8);
-  $('#gaps').innerHTML=G.length?G.map(g=>`<div class="gap"><b>${g[0].toFixed(3)}–${g[1].toFixed(3)} MHz</b><b>${(g[1]-g[0]).toFixed(1)} MHz</b></div>`).join(''):'<p class="mute">No hay huecos de más de 0,4 MHz con este umbral.</p>'}
- // TV
- const tvs=[];for(let n=14;n<=51;n++){const lo=470+(n-14)*6,hi=lo+6;if(hi<=cfg.a||lo>=cfg.b)continue;let sm=0,c=0;if(has)for(let f=lo+.5;f<=hi-.5;f+=.025){const i=kOf(f);if(i>=0&&i<grid.n&&!isNaN(grid.av[i])){sm+=grid.av[i];c++}}
-  const d=c?sm/c-floor:0;tvs.push(`<div class="tv ${c?(d>cfg.thr?'occ':'free'):''}" title="${lo}–${hi} MHz">${n}<small>${c?(d>cfg.thr?'+'+d.toFixed(0):'libre'):'—'}</small></div>`)}
- $('#tvg').innerHTML=tvs.join('')||'<p class="mute">El rango no incluye canales de TV.</p>';
  markRes();$('#dl').disabled=$('#cp').disabled=$('#send').disabled=!has;$('#thr').value=cfg.thr;$('#tv').textContent=cfg.thr+' dB';draw()}
 
 // ---------- dibujo ----------
@@ -312,7 +303,7 @@ function draw(){const W=cv.clientWidth,H=cv.clientHeight;if(!W||!grid)return;con
   ctx.font='600 12px Barlow,sans-serif';ctx.lineWidth=3;ctx.strokeStyle='#0d2420';const lab=f.toFixed(1),tx=Math.min(L+pw-20,Math.max(L+20,x));ctx.strokeText(lab,tx,T+ph-10);ctx.fillStyle='#ffd84d';ctx.fillText(lab,tx,T+ph-10);ctx.font='12px Barlow,sans-serif'}
  eqList().forEach((e,n)=>{if(e.f<cfg.a||e.f>cfg.b)return;const x=X(e.f*1e6),v=lvl(e.f),b=!isNaN(v)&&v-floor>cfg.thr,c=b?'#ff5a36':'#3fcf95';ctx.strokeStyle=c;ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(x,T);ctx.lineTo(x,T+ph);ctx.stroke();
   ctx.font='600 12px Barlow,sans-serif';ctx.lineWidth=3;ctx.strokeStyle='#0d2420';const tx=Math.min(L+pw-32,Math.max(L+32,x)),ty=T+12+(n%4)*15,lab=e.name.slice(0,12);ctx.strokeText(lab,tx,ty);ctx.fillStyle=c;ctx.fillText(lab,tx,ty);ctx.font='12px Barlow,sans-serif'});
- if(!vals.length){ctx.fillStyle='#9fc2b7';ctx.textAlign='center';ctx.fillText(dev?'Tocá "Empezar barrido"':'Conectá el dongle o probá sin dongle',L+pw/2,T+ph/2)}}
+ if(!vals.length){ctx.fillStyle='#9fc2b7';ctx.textAlign='center';ctx.fillText(dev?'Tocá "Escanear todo"':'Conectá el dongle',L+pw/2,T+ph/2)}}
 new ResizeObserver(draw).observe(cv);
 const readAt=ev=>{if(!geo||!grid)return;const r=cv.getBoundingClientRect(),x=ev.clientX-r.left;if(x<geo.L||x>geo.L+geo.pw)return;const f=grid.a+(x-geo.L)/geo.pw*(grid.b-grid.a),i=Math.round((f-grid.a)/BIN),v=grid.mx[i],c=grid.cur[i];
  const ch=f>=470e6&&f<698e6?Math.floor((f/1e6-470)/6)+14:null,rz=resAt(f/1e6);
@@ -325,16 +316,16 @@ $('#dl').addEventListener('click',()=>{const d=new Date(),p=n=>String(n).padStar
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv()],{type:'text/csv'}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)});
 $('#cp').addEventListener('click',e=>{const b=e.currentTarget,o=b.textContent;navigator.clipboard.writeText(csv()).then(()=>b.textContent='Copiado',()=>b.textContent='No se pudo copiar').finally(()=>setTimeout(()=>b.textContent=o,1600))});
 
-$('#send').addEventListener('click',()=>{if(!grid||!grid.cnt)return;const m=new Map();
- try{const o=JSON.parse(localStorage.getItem('rfl-scan')||'null');if(o&&o.src!=='ejemplo')o.f.forEach((k,i)=>m.set(k,[o.mx[i],o.av[i]]))}catch(e){}
+function saveGrid(replace){if(!grid||!grid.cnt)return false;const m=new Map();
+ if(!replace)try{const o=JSON.parse(localStorage.getItem('rfl-scan')||'null');if(o&&o.src!=='ejemplo')o.f.forEach((k,i)=>m.set(k,[o.mx[i],o.av[i]]))}catch(e){}
  for(let i=0;i<grid.n;i++){if(isNaN(grid.mx[i]))continue;m.set(Math.round((grid.a+i*BIN)/1000),[+grid.mx[i].toFixed(1),+grid.av[i].toFixed(1)])}
  const ks=[...m.keys()].sort((x,y)=>x-y),d=new Date();
- try{localStorage.setItem('rfl-scan',JSON.stringify({f:ks,mx:ks.map(k=>m.get(k)[0]),av:ks.map(k=>m.get(k)[1]),src:`Escáner ${d.toLocaleDateString('es-AR')} ${d.toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'})}`}));location.href='coordinacion.html#espectro'}
- catch(e){$('#sendmsg').textContent='No se pudo guardar el barrido en este dispositivo. Usá "Descargar".'}});
+ try{localStorage.setItem('rfl-scan',JSON.stringify({f:ks,mx:ks.map(k=>m.get(k)[0]),av:ks.map(k=>m.get(k)[1]),src:`Escáner ${d.toLocaleDateString('es-AR')} ${d.toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'})}`}));return true}catch(e){return false}}
+$('#send').addEventListener('click',()=>{if(saveGrid(false))location.href='coordinacion.html#frecuencias';else $('#sendmsg').textContent='No se pudo guardar el barrido en este celular. Usá "Descargar".'});
 
 // ---------- inicio ----------
-$('#fa').value=cfg.a;$('#fb').value=cfg.b;$('#gain').value=cfg.gain;$('#gv').textContent=cfg.gain+' dB';$('#agc').checked=cfg.agc;$('#gain').disabled=cfg.agc;$('#ppm').value=cfg.ppm;$('#eq').value=eqText;$('#marks').value=cfg.marks||'';
-if(!('usb' in navigator))err('Este navegador no puede usar el USB. Abrí esta página en Chrome (Android o PC). Mientras, podés tocar "Probar sin dongle".');
+$('#fa').value=cfg.a;$('#fb').value=cfg.b;$('#gain').value=cfg.gain;$('#gv').textContent=cfg.gain+' dB';$('#agc').checked=cfg.agc;$('#gain').disabled=cfg.agc;$('#ppm').value=cfg.ppm;$('#marks').value=cfg.marks||'';
+if(!('usb' in navigator))err('Este navegador no puede usar el USB. Abrí esta página en Chrome (Android o PC).');
 initGrid();
 }
 </script>

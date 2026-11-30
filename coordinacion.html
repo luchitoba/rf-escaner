@@ -61,6 +61,8 @@ button:disabled{opacity:.4;cursor:default}
 .gap b{white-space:nowrap}.mute{color:var(--mute)}
 .sys{border-top:1px solid var(--line);padding:16px 0}.sys:first-child{border-top:0;padding-top:0}
 .st{margin:4px 0 0;font-weight:600}.st.ok{color:var(--ok)}.st.warn{color:var(--warn)}.st.bad{color:var(--bad)}.st.mute{color:var(--mute);font-weight:500}
+details.adv summary{cursor:pointer;font:600 20px "Barlow Condensed",sans-serif;min-height:40px;display:flex;align-items:center}
+.chg{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-top:1px solid var(--line);color:var(--ink);font-size:16px;flex-direction:row}.chg:first-child{border-top:0}.chg input{flex:none;margin-top:3px}.chg b{display:block}.chg.done{opacity:.55}
 .iss{margin:0;padding-left:20px}.iss li{margin:6px 0}
 table{width:100%;border-collapse:collapse;font-size:15px}th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line)}th{color:var(--mute);font-weight:500}
 td.n{text-align:right;white-space:nowrap}
@@ -73,11 +75,11 @@ ol{padding-left:20px}ol li{margin:6px 0}
 @media(prefers-reduced-motion:no-preference){.tab.on{animation:in .25s ease}@keyframes in{from{opacity:0;transform:translateY(6px)}}}
 </style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head><body>
 <header>
-<nav class="apps"><a href="index.html">Escáner</a><a class="on" href="coordinacion.html">Coordinación</a></nav>
-<h1>RF limpio</h1>
-<p>Coordiná tus inalámbricos Sennheiser y Shure: escaneá con el RTL-SDR, elegí frecuencias sin intermodulación y ajustá colocación y ganancia.</p>
+<nav class="apps"><a href="index.html">1 · Escanear</a><a class="on" href="coordinacion.html">2 · Coordinar</a></nav>
+<h1>RF limpio · Coordinar</h1>
+<p>Elegí frecuencias limpias con lo que midió el escáner y cambiá solo lo necesario.</p>
 <div class="strip" id="strip"></div>
-<nav id="nav"><a href="#espectro">Espectro</a><a href="#equipos">Equipos</a><a href="#frecuencias">Frecuencias</a><a href="#guia">Guía</a></nav>
+<nav id="nav"><a href="#frecuencias">Coordinar</a><a href="#equipos">Equipos</a><a href="#espectro">Espectro</a><a href="#guia">Guía</a></nav>
 </header>
 
 <main>
@@ -85,38 +87,21 @@ ol{padding-left:20px}ol li{margin:6px 0}
 <div class="fig" id="fig"><svg id="spec" role="img" aria-label="Espectro de radiofrecuencia escaneado"></svg></div>
 <div class="read" id="read">Tocá o pasá el dedo por el espectro para leer frecuencia y nivel.</div>
 <div class="legend"><span><i style="background:#7fe0c4"></i>Máximo</span><span><i style="background:rgba(47,160,130,.7)"></i>Promedio</span><span><i style="background:#fff;opacity:.6"></i>Umbral</span><span><i style="background:#3fcf95"></i>Tus frecuencias</span><span><i style="background:#ff5a36"></i>Intermodulación / ocupado</span></div>
-<div class="grid2">
 <div class="card">
-<h3>Vista y umbral</h3>
+<h3>Vista</h3>
 <div class="row"><label>Desde MHz<input id="va" type="number" inputmode="decimal" step="1"></label><label>Hasta MHz<input id="vb" type="number" inputmode="decimal" step="1"></label></div>
 <div class="chips" id="vchips"></div>
-<label>Umbral sobre el piso de ruido: <b id="thrv"></b><input id="thr" type="range" min="4" max="20" step="1"></label>
-<p class="note">Todo lo que supere el piso más el umbral cuenta como ocupado. Si casi todo sale libre, bajalo; si todo sale ocupado, subilo.</p>
-<div class="btns"><label class="chk" style="flex:1 1 auto"><button type="button" id="fbtn">Cargar escaneo (.csv)</button><input id="file" type="file" accept=".csv,.txt,text/csv" hidden></label><button type="button" class="ghost" id="demo">Borrar escaneos</button></div>
 <p class="note" id="srcnote"></p>
 </div>
-<div class="card">
-<h3>Canales de TV</h3>
-<div class="tvg" id="tvg"></div>
-<p class="note">Verde: libre en tu escaneo. Rojo: hay transmisión (número: dB promedio sobre el piso). Rayado: canal 37, reservado a radioastronomía.</p>
-</div>
-<div class="card">
-<h3>Huecos más limpios</h3>
-<div id="gaps"></div>
-</div>
-<div class="card">
-<h3>Cómo escanear con tu RTL-SDR</h3>
-<p><b>Desde el celular o la PC:</b> usá la pestaña <a href="index.html">Escáner</a> y tocá "Enviar a Coordinación". Lo de abajo es la alternativa con rtl_power en Windows.</p>
-<ol>
-<li>Bajá las herramientas rtl-sdr para Windows (el paquete de osmocom trae <code>rtl_power.exe</code>).</li>
-<li>Si el dongle ya te anda con SDR# u otro programa, el driver está. Si no, instalá el driver WinUSB con Zadig.</li>
-<li><b>Apagá todos tus transmisores</b>, poné la antena del dongle donde van las de los receptores y corré esto en la carpeta de rtl_power (tarda 10 minutos):</li>
-</ol>
+<details class="card adv">
+<summary>Umbral, archivos y escaneo desde la PC</summary>
+<label>Umbral sobre el piso de ruido: <b id="thrv"></b><input id="thr" type="range" min="4" max="20" step="1"></label>
+<p class="note">Todo lo que supere el piso más el umbral cuenta como ocupado.</p>
+<div class="btns"><label class="chk" style="flex:1 1 auto"><button type="button" id="fbtn">Cargar escaneo (.csv)</button><input id="file" type="file" accept=".csv,.txt,text/csv" hidden></label><button type="button" class="ghost" id="demo">Borrar escaneos</button></div>
+<p class="note">Desde Windows también podés escanear con rtl_power (driver WinUSB con Zadig) y cargar el archivo acá:</p>
 <pre id="cmd"></pre>
 <div class="btns"><button type="button" class="ghost" id="copycmd">Copiar comando</button></div>
-<p class="note">Después cargá <code>escaneo.csv</code> acá; también sirve desde el celular. Si cargás varios escaneos (por ejemplo, uno por banda), se suman; "Borrar escaneos" vuelve a empezar. Acepta el archivo del Escáner de RF limpio (desde el celular), CSV de rtl_power o cualquier archivo de columnas frecuencia, nivel (RF Explorer y similares). El RTL-SDR no está calibrado: los niveles son relativos y puede mostrar alguna señal propia; por eso la app compara contra el piso de ruido.</p>
-</div>
-</div>
+</details>
 </section>
 
 <section id="t-equipos" class="tab band">
@@ -135,23 +120,24 @@ ol{padding-left:20px}ol li{margin:6px 0}
 <ul class="iss" id="issues"></ul>
 <label class="chk" style="font-size:15px"><input type="checkbox" id="sugall"> Mover también los equipos que ya están bien</label>
 <div class="btns"><button type="button" id="sug">Sugerir frecuencias</button><button type="button" class="ghost" id="undo" disabled>Deshacer</button><button type="button" class="ghost" id="copy">Copiar lista</button></div>
-<p class="note" id="sugmsg">Con el escaneo de ejemplo solo controla intermodulación y zonas reservadas; con tu escaneo también evita señales reales. Mueve solo los equipos con problemas (ocupados, dudosos, en zona reservada o con choques) y que no marcaste como fijos; el in-ear queda separado de los micrófonos. Evita canales de TV ocupados, zonas reservadas, señales del escaneo e intermodulación entre todos.</p>
+<p class="note" id="sugmsg">Mueve solo los equipos con problemas y deja quietos los que marcaste como Fija en Equipos.</p>
+</div>
+<div class="card" id="chgcard" hidden>
+<h3 id="chgtitle">Cambios a hacer</h3>
+<div id="chg"></div>
+<p class="note" id="chgend"></p>
 </div>
 <div class="card">
 <h3>Frecuencias actuales</h3>
 <table class="stack"><thead><tr><th>Equipo</th><th>Frecuencia</th><th>Nivel</th><th>Estado</th></tr></thead><tbody id="ftab"></tbody></table>
 </div>
-<div class="card">
-<h3>Márgenes de coordinación</h3>
+<details class="card adv">
+<summary>Márgenes de coordinación</summary>
 <div class="row"><label>Separación mínima kHz<input data-c="sp" type="number" inputmode="numeric"></label><label>3er orden kHz<input data-c="im3" type="number" inputmode="numeric"></label></div>
 <div class="row"><label>5º orden kHz<input data-c="im5" type="number" inputmode="numeric"></label><label>3 transmisores kHz<input data-c="im33" type="number" inputmode="numeric"></label></div>
 <div class="row"><label>Margen a canales de TV kHz<input data-c="guard" type="number" inputmode="numeric"></label></div>
-<p class="note">Para analógicos, 400 kHz entre portadoras y 100 kHz contra productos de 3er orden es un punto de partida prudente. Si no entra todo en tu banda, bajá primero el de 5º orden.</p>
-</div>
-<div class="card">
-<h3>Qué es la intermodulación</h3>
-<p>Cuando dos o más transmisores están prendidos, se mezclan y generan señales fantasma en frecuencias predecibles: 2×A − B, 3×A − 2×B, A + B − C. Si una cae sobre otro receptor, ese canal se ensucia aunque el escaneo estuviera limpio. Esta app calcula todas esas combinaciones entre tus equipos.</p>
-</div>
+<p class="note">Valores prudentes para analógicos. Si no entra todo en una banda, bajá primero el de 5º orden.</p>
+</details>
 </div>
 </section>
 
@@ -244,13 +230,24 @@ function analyze(){const act=systems.filter(s=>s.freq>0),F=act.map(s=>Math.round
   st[s.id]={cls,t,lv}}
  A={issues,prods,st}}
 
+function chgText(s,to){const f=mhz(to);
+ if(PRE[s.band]){const g=PRE[s.band].filter(x=>x[0]===to).map(x=>x[1]).join(' o ');return`Receptor: tocá group y channel hasta que diga ${g}. Transmisor: poné el mismo grupo y canal.`}
+ if(s.brand==='Sennheiser'&&s.kind==='In-ear')return`Base del in-ear: SET → Tune → ${f} MHz → SET. Después sincronizá la petaca: enfrentá las ventanitas infrarrojas y tocá sync.`;
+ if(s.brand==='Sennheiser')return`Receptor: SET → Tune → ${f} MHz (queda en el banco U) → SET. Prendé el transmisor, enfrentá las ventanitas infrarrojas y tocá sync en el receptor.`;
+ return`Poné ${f} MHz en el receptor y en el transmisor.`}
+function renderChg(){const c=LS.get('chg',null),L=(c&&c.list||[]).map(x=>({...x,s:systems.find(s=>s.id===x.id)})).filter(x=>x.s);
+ $('#chgcard').hidden=!L.length;if(!L.length)return;const done=c.done||{},n=L.filter(x=>done[x.id]).length;
+ $('#chgtitle').textContent=n===L.length?'Cambios hechos':`Cambios a hacer (${n} de ${L.length})`;
+ $('#chg').innerHTML=L.map(x=>{const g=PRE[x.s.band]?' · '+PRE[x.s.band].filter(p=>p[0]===x.to).map(p=>p[1]).join(' o '):'';return`<label class="chg${done[x.id]?' done':''}"><input type="checkbox" data-chg="${x.id}"${done[x.id]?' checked':''}><span><b>${esc(x.s.name)}: ${x.from!==null?mhz(x.from):'—'} → ${mhz(x.to)}${g}</b>${esc(chgText(x.s,x.to))}</span></label>`}).join('');
+ $('#chgend').textContent=n===L.length?'Ahora probá: con todos los transmisores apagados, el RF de cada receptor tiene que estar en cero. Después prendelos de a uno y fijate que ninguno ensucie a otro.':'Marcá cada uno cuando lo hayas cambiado.'}
+$('#chg').addEventListener('change',e=>{const id=e.target.dataset.chg;if(!id)return;const c=LS.get('chg',{list:[],done:{}});c.done=c.done||{};c.done[id]=e.target.checked;LS.set('chg',c);renderChg()});
 function suggest(){prev=JSON.stringify(systems);$('#undo').disabled=false;analyze();
  const all=!!($('#sugall')&&$('#sugall').checked);
  const needs=s=>{if(!(s.freq>0))return true;const t=A.st[s.id];return !!t&&(t.cls==='bad'||/^Dudosa/.test(t.t))};
  const keep=systems.filter(s=>s.freq>0&&(s.lock||(!all&&!needs(s))));
  const chosen=keep.map(s=>Math.round(s.freq*1000)),kinds=keep.map(s=>s.kind);
  const todo=systems.filter(s=>!keep.includes(s)).sort((a,b)=>(a.max-a.min)-(b.max-b.min));
- const occ=real()?TV.filter(t=>t.st==='occ'):[],th=floor+cfg.thr,fails=[],moved=[];
+ const occ=real()?TV.filter(t=>t.st==='occ'):[],th=floor+cfg.thr,fails=[],moved=[],chg=[];
  const near=(x,t)=>chosen.some(c=>Math.abs(c-x)<t);
  for(const s of todo){const P=[];const n=chosen.length;
   for(let i=0;i<n;i++)for(let j=0;j<n;j++){if(i===j)continue;P.push([2*chosen[i]-chosen[j],cfg.im3],[3*chosen[i]-2*chosen[j],cfg.im5]);
@@ -270,7 +267,8 @@ function suggest(){prev=JSON.stringify(systems);$('#undo').disabled=false;analyz
    if(gs&&PRE[s.band].some(x=>x[0]===k&&gs.has(x[1][0])))sc-=2;
    if(cur!==null&&Math.abs(cur-k)<step/2)sc-=3;
    if(sc<bs){bs=sc;best=k}}
-  if(best===null)fails.push(s.name||'Sin nombre');else{if(cur!==best)moved.push(`${s.name}: ${cur!==null?mhz(cur):'—'} → ${mhz(best)}`);s.freq=best/1000;chosen.push(best);kinds.push(s.kind)}}
+  if(best===null)fails.push(s.name||'Sin nombre');else{if(cur!==best){moved.push(`${s.name}: ${cur!==null?mhz(cur):'—'} → ${mhz(best)}`);chg.push({id:s.id,from:cur,to:best})}s.freq=best/1000;chosen.push(best);kinds.push(s.kind)}}
+ LS.set('chg',{list:chg,done:{}});renderChg();
  save();renderList();refresh();
  $('#sugmsg').textContent=(moved.length?`Moví ${moved.length}: ${moved.join(' · ')}. `:'No hizo falta mover nada. ')+(fails.length?`No encontré lugar para ${fails.join(', ')}: ampliá el rango, fijá menos equipos o bajá los márgenes.`:'')}
 const svg=$('#spec');
@@ -331,7 +329,6 @@ $('#add').addEventListener('click',()=>{const id=Math.max(0,...systems.map(s=>s.
 function setView(a,b){view={a:Math.max(400,Math.min(a,b-1)),b:Math.min(1000,Math.max(b,a+1))};draw();$('#va').value=view.a;$('#vb').value=view.b}
 $('#va').addEventListener('change',e=>setView(+e.target.value,view.b));$('#vb').addEventListener('change',e=>setView(view.a,+e.target.value));
 $('#vchips').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b)setView(+b.dataset.a,+b.dataset.b)});
-$('#gaps').addEventListener('click',e=>{const g=e.target.closest('[data-a]');if(g){setView(+g.dataset.a,+g.dataset.b);$('#fig').scrollIntoView({block:'start',behavior:'smooth'})}});
 $('#thr').addEventListener('input',e=>{cfg.thr=+e.target.value;save();refresh()});
 $('#fbtn').addEventListener('click',()=>$('#file').click());
 $('#file').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;const rd=new FileReader();
@@ -339,7 +336,7 @@ $('#file').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;
   s.src=f.name;if(real()){const m=new Map();scan.f.forEach((k,i)=>m.set(k,[scan.mx[i],scan.av[i]]));s.f.forEach((k,i)=>m.set(k,[s.mx[i],s.av[i]]));const ks=[...m.keys()].sort((x,y)=>x-y);s={f:ks,mx:ks.map(k=>m.get(k)[0]),av:ks.map(k=>m.get(k)[1]),src:scan.src+' + '+f.name}}scan=s;LS.set('scan',s);calcFloor();refresh();setView(Math.floor(s.f[0]/1000),Math.ceil(s.f[s.f.length-1]/1000))};rd.readAsText(f);e.target.value=''});
 $('#demo').addEventListener('click',()=>{LS.del('scan');scan=demoScan();calcFloor();refresh();setView(470,698)});
 $('#sug').addEventListener('click',suggest);
-$('#undo').addEventListener('click',()=>{if(!prev)return;systems=JSON.parse(prev);prev=null;$('#undo').disabled=true;$('#sugmsg').textContent='Volví a la lista anterior.';save();renderList();refresh()});
+$('#undo').addEventListener('click',()=>{if(!prev)return;systems=JSON.parse(prev);prev=null;$('#undo').disabled=true;LS.set('chg',null);renderChg();$('#sugmsg').textContent='Volví a la lista anterior.';save();renderList();refresh()});
 const copy=(txt,btn)=>{const o=btn.textContent;navigator.clipboard.writeText(txt).then(()=>{btn.textContent='Copiado'},()=>{btn.textContent='No se pudo copiar'}).finally(()=>setTimeout(()=>btn.textContent=o,1600))};
 $('#copy').addEventListener('click',e=>copy(systems.map(s=>`${s.name} (${s.brand}, ${s.kind}): ${s.freq>0?mhz(Math.round(s.freq*1000))+' MHz'+(gcOf(s)?' ('+gcOf(s)+')':''):'sin asignar'}`).join('\n'),e.currentTarget));
 $('#copycmd').addEventListener('click',e=>copy($('#cmd').textContent,e.currentTarget));
@@ -393,8 +390,8 @@ function refresh(){calcTV();analyze();
  $('#issues').innerHTML=A.issues.length?A.issues.slice(0,30).map(x=>`<li>${esc(x)}</li>`).join('')+(A.issues.length>30?`<li>y ${A.issues.length-30} más</li>`:''):'<li class="mute">Sin choques de separación ni intermodulación.</li>';
  $('#ftab').innerHTML=systems.map(s=>{const t=A.st[s.id];return`<tr><td>${esc(s.name)}</td><td class="n">${s.freq>0?mhz(Math.round(s.freq*1000))+' MHz':'—'}${gcOf(s)?'<br><span class="mute">'+esc(gcOf(s))+'</span>':''}</td><td class="n">${isFinite(t.lv)?((t.lv-floor)>=0?'+':'')+(t.lv-floor).toFixed(0)+' dB':'—'}</td><td><span class="st ${t.cls}">${esc(t.t)}</span></td></tr>`}).join('');
  document.querySelectorAll('.sys').forEach(c=>{const t=A.st[+c.dataset.id];if(t){const p=c.querySelector('[data-st]');p.className='st '+t.cls;const s=systems.find(x=>x.id===+c.dataset.id),g=s?gcOf(s):'';p.textContent=t.t+(g?' · '+g:'')}});
- $('#tvg').innerHTML=TV.map(t=>`<div class="tv ${t.st}" title="${t.lo}–${t.hi} MHz">${t.n}<small>${t.st==='res'?'reserv.':t.st==='nd'?'—':t.st==='occ'?'+'+t.db.toFixed(0):'libre'}</small></div>`).join('');
- const G=gaps();$('#gaps').innerHTML=G.length?G.map(g=>{const inb=systems.filter(s=>s.min*1000<=g[1]&&s.max*1000>=g[0]).map(s=>s.name);return`<div class="gap" data-a="${Math.floor(g[0]/1000)-1}" data-b="${Math.ceil(g[1]/1000)+1}"><span><b>${mhz(g[0])}–${mhz(g[1])}</b><br><span class="mute">${inb.length?'Alcanza: '+esc(inb.join(', ')):'Fuera del rango de tus equipos'}</span></span><b>${((g[1]-g[0])/1000).toFixed(1)} MHz</b></div>`}).join(''):'<p class="mute">No hay huecos de más de 0,5 MHz con este umbral.</p>';
+
+
  const bands=[...new Map(systems.map(s=>[s.min+'-'+s.max,s])).values()];
  $('#vchips').innerHTML=`<button type="button" data-a="470" data-b="698">TV 470–698</button>`+bands.map(s=>`<button type="button" data-a="${s.min-2}" data-b="${s.max+2}">${s.min}–${s.max}</button>`).join('');
  const lo=systems.length?Math.max(400,Math.floor(Math.min(...systems.map(s=>s.min))-4)):470,hi=systems.length?Math.ceil(Math.max(...systems.map(s=>s.max))+4):698;
@@ -403,10 +400,10 @@ function refresh(){calcTV();analyze();
  $('#srcnote').textContent=scan.src==='ejemplo'?'Estás viendo un escaneo de ejemplo inventado. Cargá el tuyo para ver tu estudio.':`Escaneo cargado: ${scan.src} · piso de ruido ${floor.toFixed(0)} dB`;
  draw()}
 
-function route(){const h=(location.hash||'#espectro').slice(1),ok=['espectro','equipos','frecuencias','guia'].includes(h)?h:'espectro';
+function route(){const h=(location.hash||'#frecuencias').slice(1),ok=['espectro','equipos','frecuencias','guia'].includes(h)?h:'frecuencias';
  document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('on',t.id==='t-'+ok));document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+ok));if(ok==='espectro')requestAnimationFrame(draw)}
 addEventListener('hashchange',route);
-calcFloor();renderList();renderGuide();refresh();
+calcFloor();renderList();renderGuide();refresh();renderChg();
 if(systems.length)setView(Math.floor(Math.min(...systems.map(s=>s.min))-4),Math.ceil(Math.max(...systems.map(s=>s.max))+4));else setView(470,698);route();
 }
 </script>
