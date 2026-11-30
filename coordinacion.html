@@ -133,8 +133,9 @@ ol{padding-left:20px}ol li{margin:6px 0}
 <div class="card">
 <h2 id="ctitle"></h2>
 <ul class="iss" id="issues"></ul>
+<label class="chk" style="font-size:15px"><input type="checkbox" id="sugall"> Mover también los equipos que ya están bien</label>
 <div class="btns"><button type="button" id="sug">Sugerir frecuencias</button><button type="button" class="ghost" id="undo" disabled>Deshacer</button><button type="button" class="ghost" id="copy">Copiar lista</button></div>
-<p class="note" id="sugmsg">Con el escaneo de ejemplo solo controla intermodulación y zonas reservadas; con tu escaneo también evita señales reales. Mueve solo los equipos que no marcaste como fijos. Evita canales de TV ocupados, zonas reservadas, señales del escaneo e intermodulación entre todos.</p>
+<p class="note" id="sugmsg">Con el escaneo de ejemplo solo controla intermodulación y zonas reservadas; con tu escaneo también evita señales reales. Mueve solo los equipos con problemas (ocupados, dudosos, en zona reservada o con choques) y que no marcaste como fijos; el in-ear queda separado de los micrófonos. Evita canales de TV ocupados, zonas reservadas, señales del escaneo e intermodulación entre todos.</p>
 </div>
 <div class="card">
 <h3>Frecuencias actuales</h3>
@@ -243,28 +244,35 @@ function analyze(){const act=systems.filter(s=>s.freq>0),F=act.map(s=>Math.round
   st[s.id]={cls,t,lv}}
  A={issues,prods,st}}
 
-function suggest(){prev=JSON.stringify(systems);$('#undo').disabled=false;
- const chosen=systems.filter(s=>s.lock&&s.freq>0).map(s=>Math.round(s.freq*1000));
- const todo=systems.filter(s=>!(s.lock&&s.freq>0)).sort((a,b)=>(a.max-a.min)-(b.max-b.min));
- const occ=real()?TV.filter(t=>t.st==='occ'):[],th=floor+cfg.thr,fails=[];let moved=0;
+function suggest(){prev=JSON.stringify(systems);$('#undo').disabled=false;analyze();
+ const all=!!($('#sugall')&&$('#sugall').checked);
+ const needs=s=>{if(!(s.freq>0))return true;const t=A.st[s.id];return !!t&&(t.cls==='bad'||/^Dudosa/.test(t.t))};
+ const keep=systems.filter(s=>s.freq>0&&(s.lock||(!all&&!needs(s))));
+ const chosen=keep.map(s=>Math.round(s.freq*1000)),kinds=keep.map(s=>s.kind);
+ const todo=systems.filter(s=>!keep.includes(s)).sort((a,b)=>(a.max-a.min)-(b.max-b.min));
+ const occ=real()?TV.filter(t=>t.st==='occ'):[],th=floor+cfg.thr,fails=[],moved=[];
  const near=(x,t)=>chosen.some(c=>Math.abs(c-x)<t);
  for(const s of todo){const P=[];const n=chosen.length;
   for(let i=0;i<n;i++)for(let j=0;j<n;j++){if(i===j)continue;P.push([2*chosen[i]-chosen[j],cfg.im3],[3*chosen[i]-2*chosen[j],cfg.im5]);
    if(j>i)for(let c=0;c<n;c++)if(c!==i&&c!==j)P.push([chosen[i]+chosen[j]-chosen[c],cfg.im33])}
   const step=Math.max(5,+s.step||25),cur=s.freq>0?Math.round(s.freq*1000):null;let best=null,bs=Infinity;
   const cands=PRE[s.band]?PRE[s.band].map(x=>x[0]):[];if(!PRE[s.band])for(let k=Math.ceil(s.min*1000/step)*step;k<=s.max*1000;k+=step)cands.push(k);
+  const gs=PRE[s.band]?new Set(systems.filter(o=>o!==s&&o.band===s.band&&o.freq>0).flatMap(o=>PRE[s.band].filter(x=>x[0]===Math.round(o.freq*1000)).map(x=>x[1][0]))):null;
   for(const k of cands){
    if(reservedAt(k,cfg.guard)||occ.some(t=>k>t.lo*1000-cfg.guard&&k<t.hi*1000+cfg.guard)||near(k,cfg.sp)||P.some(p=>Math.abs(p[0]-k)<p[1]))continue;
    let ok=true;
    for(let i=0;i<n&&ok;i++){const a=chosen[i];if(near(2*k-a,cfg.im3)||near(2*a-k,cfg.im3)||near(3*k-2*a,cfg.im5)||near(3*a-2*k,cfg.im5))ok=false;
     for(let j=0;j<n&&ok;j++){if(j===i)continue;const b=chosen[j];if(near(k+a-b,cfg.im33)||(j>i&&near(a+b-k,cfg.im33)))ok=false}}
    if(!ok)continue;const lv=real()?level(k):-Infinity;if(isFinite(lv)&&lv>th)continue;
-   let sc=isFinite(lv)?lv:floor+cfg.thr/2;let ed=3000;for(const z of [...RES.map(r=>[r[0]*1000,r[1]*1000]),...occ.map(o=>[o.lo*1000,o.hi*1000])])ed=Math.min(ed,k<z[0]?z[0]-k:k>z[1]?k-z[1]:0);sc-=ed/1000*.5;if(PRE[s.band]){const gs=new Set(systems.filter(o=>o!==s&&o.band===s.band&&o.freq>0).flatMap(o=>PRE[s.band].filter(x=>x[0]===Math.round(o.freq*1000)).map(x=>x[1][0])));if(PRE[s.band].some(x=>x[0]===k&&gs.has(x[1][0])))sc-=2}if(cur!==null&&Math.abs(cur-k)<step/2)sc-=1;
+   let sc=isFinite(lv)?Math.max(0,lv-floor-3):(real()?4:0);if(real()){const l5=level(k,500);if(isFinite(l5))sc+=Math.max(0,l5-floor-cfg.thr)*.5}
+   for(let i=0;i<n;i++){const d=Math.abs(chosen[i]-k)/1000,iem=s.kind==='In-ear'||kinds[i]==='In-ear';if(iem&&d<5)sc+=(5-d)*3;else if(d<2)sc+=(2-d)*1.5}
+   let ed=3000;for(const z of [...RES.map(r=>[r[0]*1000,r[1]*1000]),...occ.map(o=>[o.lo*1000,o.hi*1000])])ed=Math.min(ed,k<z[0]?z[0]-k:k>z[1]?k-z[1]:0);sc-=ed/1000*.5;
+   if(gs&&PRE[s.band].some(x=>x[0]===k&&gs.has(x[1][0])))sc-=2;
+   if(cur!==null&&Math.abs(cur-k)<step/2)sc-=3;
    if(sc<bs){bs=sc;best=k}}
-  if(best===null)fails.push(s.name||'Sin nombre');else{if(cur!==best)moved++;s.freq=best/1000;chosen.push(best)}}
+  if(best===null)fails.push(s.name||'Sin nombre');else{if(cur!==best)moved.push(`${s.name}: ${cur!==null?mhz(cur):'—'} → ${mhz(best)}`);s.freq=best/1000;chosen.push(best);kinds.push(s.kind)}}
  save();renderList();refresh();
- $('#sugmsg').textContent=(moved?`Moví ${moved} equipo${moved>1?'s':''}. `:'No hizo falta mover nada. ')+(fails.length?`No encontré lugar para ${fails.join(', ')}: ampliá el rango, fijá menos equipos o bajá los márgenes.`:'')}
-
+ $('#sugmsg').textContent=(moved.length?`Moví ${moved.length}: ${moved.join(' · ')}. `:'No hizo falta mover nada. ')+(fails.length?`No encontré lugar para ${fails.join(', ')}: ampliá el rango, fijá menos equipos o bajá los márgenes.`:'')}
 const svg=$('#spec');
 function draw(){const W=svg.clientWidth,H=svg.clientHeight;if(!W||!H)return;
  const L=38,R=10,T=30,B=24,pw=W-L-R,ph=H-T-B,a=view.a*1000,b=view.b*1000,i0=idx(a),i1=idx(b);
