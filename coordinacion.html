@@ -63,7 +63,8 @@ button:disabled{opacity:.4;cursor:default}
 .st{margin:4px 0 0;font-weight:600}.st.ok{color:var(--ok)}.st.warn{color:var(--warn)}.st.bad{color:var(--bad)}.st.mute{color:var(--mute);font-weight:500}
 details.adv summary{cursor:pointer;font:600 20px "Barlow Condensed",sans-serif;min-height:40px;display:flex;align-items:center}
 .chg{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-top:1px solid var(--line);color:var(--ink);font-size:16px;flex-direction:row}.chg:first-child{border-top:0}.chg input{flex:none;margin-top:3px}.chg b{display:block}.chg.done{opacity:.55}
-.iss{margin:0;padding-left:20px}.iss li{margin:6px 0}
+.iss{margin:0;padding-left:20px}
+.lbl{margin:14px 0 4px;font-weight:600;color:var(--mute);font-size:14px}.lbl:first-child{margin-top:4px}.iss li.pb{margin:8px 0}.iss li.pb .st{font-size:15px}.iss li{margin:6px 0}
 table{width:100%;border-collapse:collapse;font-size:15px}th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line)}th{color:var(--mute);font-weight:500}
 td.n{text-align:right;white-space:nowrap}
 pre{background:var(--head);color:#d7efe7;padding:12px;border-radius:10px;font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere}
@@ -124,6 +125,8 @@ ol{padding-left:20px}ol li{margin:6px 0}
 <div class="grid2">
 <div class="card">
 <h2 id="ctitle"></h2>
+<div id="probs"></div>
+<p class="lbl">Choques entre equipos</p>
 <ul class="iss" id="issues"></ul>
 <label class="chk" style="font-size:15px"><input type="checkbox" id="sugall"> Mover también los equipos que ya están bien</label>
 <div class="btns"><button type="button" id="sug">Sugerir frecuencias</button><button type="button" class="ghost" id="undo" disabled>Deshacer</button><button type="button" class="ghost" id="copy">Copiar lista</button></div>
@@ -411,7 +414,10 @@ function refresh(){calcTV();analyze();
  const nb=systems.filter(s=>A.st[s.id]?.cls==='bad').length;
  $('#strip').innerHTML=`<span class="pill">${systems.length} equipo${systems.length===1?'':'s'}</span><span class="pill ${nb?'bad':'ok'}">${nb?nb+' con problemas':'Todo limpio'}</span><span class="pill">${scan.src==='ejemplo'?'Escaneo de ejemplo':'Escaneo: '+esc(scan.src)}</span>`;
  $('#ctitle').textContent=nb?`${nb} equipo${nb>1?'s':''} para resolver`:systems.some(s=>s.freq>0)?'Todo coordinado':'Asigná frecuencias';
- $('#issues').innerHTML=A.issues.length?A.issues.slice(0,30).map(x=>`<li>${esc(x)}</li>`).join('')+(A.issues.length>30?`<li>y ${A.issues.length-30} más</li>`:''):'<li class="mute">Sin choques de separación ni intermodulación.</li>';
+ {const P=systems.filter(s=>A.st[s.id]?.cls==='bad'),W=systems.filter(s=>A.st[s.id]?.cls==='warn');
+ const it=s=>`<li class="pb"><b>${esc(s.name)}</b>${s.freq>0?' · '+mhz(Math.round(s.freq*1000))+' MHz':''}${s.lock?' · fija':''}<br><span class="st ${A.st[s.id].cls}">${esc(A.st[s.id].t)}</span>${s.lock&&A.st[s.id].cls==='bad'?'<br><span class="mute">Está marcada como Fija: la app no la mueve. Sacale "Fija" en Equipos si querés que la resuelva.</span>':''}</li>`;
+ $('#probs').innerHTML=(P.length?`<p class="lbl">Con problemas</p><ul class="iss">${P.map(it).join('')}</ul>`:'')+(W.length?`<p class="lbl">Para vigilar</p><ul class="iss">${W.map(it).join('')}</ul>`:'');}
+ $('#issues').innerHTML=A.issues.length?A.issues.slice(0,30).map(x=>`<li>${esc(x)}</li>`).join('')+(A.issues.length>30?`<li>y ${A.issues.length-30} más</li>`:''):'<li class="mute">Sin choques de separación ni intermodulación entre tus equipos.</li>';
  $('#ftab').innerHTML=systems.map(s=>{const t=A.st[s.id];return`<tr><td>${esc(s.name)}</td><td class="n">${s.freq>0?mhz(Math.round(s.freq*1000))+' MHz':'—'}${gcOf(s)?'<br><span class="mute">'+esc(gcOf(s))+'</span>':''}</td><td class="n">${isFinite(t.lv)?((t.lv-floor)>=0?'+':'')+(t.lv-floor).toFixed(0)+' dB':'—'}</td><td><span class="st ${t.cls}">${esc(t.t)}</span></td></tr>`}).join('');
  document.querySelectorAll('.sys').forEach(c=>{const t=A.st[+c.dataset.id];if(t){const p=c.querySelector('[data-st]');p.className='st '+t.cls;const s=systems.find(x=>x.id===+c.dataset.id),g=s?gcOf(s):'';p.textContent=t.t+(g?' · '+g:'')}});
 
