@@ -147,7 +147,7 @@ const PRESETS=[['Sennheiser B',626,668],['Sennheiser C',734,776],['Shure H8',518
 let cfg=Object.assign({a:626,b:668,gain:25,agc:false,ppm:0,thr:10,marks:''},LS.get('cfg',{}));
 let provider=null,dev=null,fake=false,running=false,stopReq=false;
 let grid=null,pend=false,usbDev=null,retries=0; // {a,b,n,cur,mx,av,cnt,ref}
-let floor=0,lastPos=null,clipN=0,clipT=0,autoOn=false;const CLIP=.002,SWEEPS=6;
+let vMode=false,floor=0,lastPos=null,clipN=0,clipT=0,autoOn=false;const CLIP=.002,SWEEPS=6;
 
 // ---------- librería ----------
 const libP=(async()=>{let last;for(const u of['https://esm.sh/@jtarrio/webrtlsdr@3.0.6/rtlsdr.js','https://cdn.jsdelivr.net/npm/@jtarrio/webrtlsdr@3.0.6/dist/rtlsdr.js/+esm']){try{const m=await import(u);if(m.RTL2832U_Provider)return m}catch(e){last=e}}throw last||new Error('sin librería')})();
@@ -202,14 +202,14 @@ async function reopen(){try{await dev.close()}catch(e){}try{if(usbDev.opened)awa
 function fatal(t){$('#verify').disabled=true;err('Se cortó la lectura del dongle ('+t+'). Desenchufalo, volvé a enchufarlo y tocá Conectar. Si se repite, revisá que el OTG esté bien metido.');say('Error','err');dev=null;$('#run').disabled=true;$('#auto').disabled=true}
 async function sweepSafe(){for(;;){try{const ok=await sweepOnce();retries=0;return ok}catch(e){const t=String(e&&e.message||e);if(fake||!usbDev||retries>=3){fatal(t);return false}retries++;say('Reconectando ('+retries+')…');try{await reopen();say(fake?'Simulando':'Barriendo','on')}catch(e2){}}}}
 function clipWarn(){const w=$('#gwarn');if(grid&&grid.clip>CLIP){w.textContent=`El dongle se está saturando con la ganancia en ${cfg.gain} dB: bajala en "Escaneo manual y ajustes".`;w.classList.add('show')}else if(!autoOn)w.classList.remove('show')}
-async function loop(){if(autoOn)return;running=true;stopReq=false;$('#run').textContent='Parar';say(fake?'Simulando':'Barriendo','on');
+async function loop(){if(autoOn)return;vMode=false;running=true;stopReq=false;$('#run').textContent='Parar';say(fake?'Simulando':'Barriendo','on');
  while(!stopReq){const ok=await sweepSafe();if(!ok)break;refresh();clipWarn()}
  running=false;lastPos=null;$('#run').textContent='Empezar barrido';if(dev)say(fake?'Simulación':'Conectado','on');draw()}
 async function stopRun(){if(running){stopReq=true;while(running)await new Promise(z=>setTimeout(z,50))}}
 function autoBands(){let r=eqSys().filter(x=>+x.max>+x.min).map(x=>[Math.max(24,Math.floor(+x.min-2)),Math.min(1760,Math.ceil(+x.max+2)),String(x.name||'?')]);
  if(!r.length)r=PRESETS.slice(0,4).map(p=>[p[1]-2,p[2]+2,p[0]]);r.sort((a,b)=>a[0]-b[0]);const out=[];
  for(const x of r){const l=out[out.length-1];if(l&&x[0]<=l[1]){l[1]=Math.max(l[1],x[1]);if(!l[2].includes(x[2]))l[2].push(x[2])}else out.push([x[0],x[1],[x[2]]])}return out}
-async function autoScan(){if(!dev||autoOn)return;await stopRun();autoOn=true;stopReq=false;err('');$('#gwarn').classList.remove('show');$('#autodone').hidden=true;$('#auto').disabled=true;$('#verify').disabled=true;$('#autostop').hidden=false;$('#run').disabled=true;
+async function autoScan(){if(!dev||autoOn)return;await stopRun();autoOn=true;vMode=false;stopReq=false;err('');$('#gwarn').classList.remove('show');$('#autodone').hidden=true;$('#auto').disabled=true;$('#verify').disabled=true;$('#autostop').hidden=false;$('#run').disabled=true;
  const B=autoBands(),notes=[];let ok=true,saved=0;running=true;say(fake?'Simulando':'Barriendo','on');
  for(let bi=0;bi<B.length&&ok&&!stopReq;bi++){const a=B[bi][0],b=B[bi][1],nm=B[bi][2];cfg.a=a;cfg.b=b;$('#fa').value=a;$('#fb').value=b;initGrid();let lowered=0;
   for(let n=0;n<SWEEPS&&!stopReq;n++){
@@ -287,7 +287,7 @@ function refresh(){if(!grid)return;if(grid.cnt)calcFloor();const has=grid.cnt>0,
   if(inR&&!isNaN(v)){const d=v-floor;if(d>cfg.thr){c='bad';t='Ocupada';bad++}else if(d>cfg.thr/2){c='warn';t='Dudosa'}else{c='ok';t='Limpia'}}
   if(r&&c!=='bad'){c='warn';t+=' · '+r[2]}
   return`<tr><td>${esc(e.name)}</td><td class="n">${e.f.toFixed(3)}</td><td class="n">${isNaN(v)?'—':((v-floor)>=0?'+':'')+(v-floor).toFixed(0)+' dB'}</td><td class="${c}">${esc(t)}</td></tr>`}).join(''):'<tr><td colspan="4" class="mute">Cargá tus equipos en Coordinar → Equipos.</td></tr>';
- $('#eqtitle').textContent=has&&!inN?'Ninguno de tus equipos cae en este rango':has?(bad?`${bad} frecuencia${bad>1?'s':''} con señal encima`:'Tus frecuencias en este rango están limpias'):'Tus frecuencias';
+ $('#eqtitle').textContent=vMode&&has?'Con los transmisores prendidos (es normal que los tuyos salgan ocupados)':has&&!inN?'Ninguno de tus equipos cae en este rango':has?(bad?`${bad} frecuencia${bad>1?'s':''} con señal encima`:'Tus frecuencias en este rango están limpias'):'Tus frecuencias';
  markRes();$('#dl').disabled=$('#cp').disabled=$('#send').disabled=!has;$('#thr').value=cfg.thr;$('#tv').textContent=cfg.thr+' dB';draw()}
 
 // ---------- dibujo ----------
@@ -341,7 +341,7 @@ function imdList(E){const P=[],F=E.map(e=>Math.round(e.f*1000));
   if(j>i)for(let c=0;c<F.length;c++)if(c!==i&&c!==j)P.push([F[i]+F[j]-F[c],`${E[i].name} + ${E[j].name} − ${E[c].name}`])}return P}
 async function verifyScan(){if(!dev||autoOn)return;const R0=refScan();
  if(!R0){$('#vinfo').textContent='Primero hacé "Escanear todo" con todos los transmisores apagados: es la referencia para comparar.';return}
- await stopRun();autoOn=true;stopReq=false;err('');$('#vres').innerHTML='';$('#verify').disabled=true;$('#auto').disabled=true;$('#run').disabled=true;$('#vstop').hidden=false;
+ await stopRun();autoOn=true;vMode=true;stopReq=false;err('');$('#vres').innerHTML='';$('#verify').disabled=true;$('#auto').disabled=true;$('#run').disabled=true;$('#vstop').hidden=false;
  const g0=cfg.gain;if(!cfg.agc){cfg.gain=Math.min(cfg.gain,15);try{await setup()}catch(e){}}
  const EA=eqList(),E=EA.filter(inUse),OFF=EA.filter(e=>!inUse(e)),B=autoBands(),IM=imdList(E),car=[],nw=[];
  if(!E.length){$('#vinfo').textContent='Marcá al menos un transmisor que vayas a prender.';running=false;autoOn=false;$('#vstop').hidden=true;$('#verify').disabled=false;$('#auto').disabled=false;$('#run').disabled=false;if(!cfg.agc){cfg.gain=g0;try{await setup()}catch(e){}}if(dev)say(fake?'Simulación':'Conectado','on');return}let ok=true;running=true;say(fake?'Simulando':'Barriendo','on');
@@ -360,7 +360,7 @@ async function verifyScan(){if(!dev||autoOn)return;const R0=refScan();
   for(const i of pk){const f=(grid.a+i*BIN)/1e6,k=Math.round(f*1000);if(resAt(f))continue;if(E.some(e=>Math.abs(e.f-f)<.25))continue;
    const rel=grid.mx[i]-floor,rr=rMax(R0,k,50)-rf;if(isFinite(rr)&&rr>rel-8)continue;
    if(nw.some(x=>Math.abs(x.f-f)<.15))continue;
-   const im=IM.filter(p=>Math.abs(p[0]-k)<=60).map(p=>p[1]),off=OFF.filter(e=>Math.abs(e.f-f)<.25),near=EA.filter(e=>Math.abs(e.f-f)<1&&!off.includes(e));nw.push({f,rel,im,near,off})}}
+   const im=IM.filter(p=>Math.abs(p[0]-k)<=100).map(p=>p[1]),off=OFF.filter(e=>Math.abs(e.f-f)<.25),near=EA.filter(e=>Math.abs(e.f-f)<1&&!off.includes(e));nw.push({f,rel,im,near,off})}}
  if(!cfg.agc){cfg.gain=g0;try{await setup()}catch(e){}}
  running=false;autoOn=false;lastPos=null;$('#vstop').hidden=true;$('#verify').disabled=!dev;$('#auto').disabled=!dev;$('#run').disabled=!dev;if(dev)say(fake?'Simulación':'Conectado','on');
  if(!ok||stopReq){$('#vinfo').textContent=stopReq?'Verificación detenida.':'';draw();return}
