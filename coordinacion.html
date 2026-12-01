@@ -257,7 +257,7 @@ function suggest(){prev=JSON.stringify(systems);$('#undo').disabled=false;analyz
  const keep=systems.filter(s=>s.freq>0&&(s.lock||(!all&&!needs(s))));
  const chosen=keep.map(s=>Math.round(s.freq*1000)),kinds=keep.map(s=>s.kind);
  const todo=systems.filter(s=>!keep.includes(s)).sort((a,b)=>(a.max-a.min)-(b.max-b.min));
- const occ=real()?TV.filter(t=>t.st==='occ'):[],th=floor+cfg.thr,fails=[],moved=[],chg=[];
+ const occ=real()?TV.filter(t=>t.st==='occ'):[],th=floor+cfg.thr,fails=[],moved=[],chg=[],resv=[];
  const near=(x,t)=>chosen.some(c=>Math.abs(c-x)<t);
  for(const s of todo){const P=[];const n=chosen.length;
   for(let i=0;i<n;i++)for(let j=0;j<n;j++){if(i===j)continue;P.push([2*chosen[i]-chosen[j],cfg.im3],[3*chosen[i]-2*chosen[j],cfg.im5]);
@@ -277,10 +277,10 @@ function suggest(){prev=JSON.stringify(systems);$('#undo').disabled=false;analyz
    if(gs&&PRE[s.band].some(x=>x[0]===k&&gs.has(x[1][0])))sc-=2;
    if(cur!==null&&Math.abs(cur-k)<step/2)sc-=3;
    if(sc<bs){bs=sc;best=k}}
-  if(best===null)fails.push(s.name||'Sin nombre');else{if(cur!==best){moved.push(`${s.name}: ${cur!==null?mhz(cur):'—'} → ${mhz(best)}`);chg.push({id:s.id,from:cur,to:best})}s.freq=best/1000;chosen.push(best);kinds.push(s.kind)}}
+  if(best===null){fails.push(s.name||'Sin nombre');if(cur!==null){chosen.push(cur);kinds.push(s.kind);if(reservedAt(cur))resv.push(s.name||'Sin nombre')}}else{if(cur!==best){moved.push(`${s.name}: ${cur!==null?mhz(cur):'—'} → ${mhz(best)}`);chg.push({id:s.id,from:cur,to:best})}s.freq=best/1000;chosen.push(best);kinds.push(s.kind)}}
  LS.set('chg',{list:chg,done:{}});renderChg();
  save();renderList();refresh();
- $('#sugmsg').textContent=(moved.length?`Moví ${moved.length}: ${moved.join(' · ')}. `:'No hizo falta mover nada. ')+(fails.length?`No encontré lugar para ${fails.join(', ')}: ampliá el rango, fijá menos equipos o bajá los márgenes.`:'')}
+ $('#sugmsg').textContent=(moved.length?`Moví ${moved.length}: ${moved.join(' · ')}. `:'No hizo falta mover nada. ')+(fails.length?`No encontré lugar para ${fails.join(', ')}, así que lo dejé donde está y acomodé a los demás alrededor.`+(resv.length?` ${resv.join(', ')} tiene toda su banda en zona reservada: marcalo como Fija.`:' Probá ampliar el rango o bajar los márgenes.'):'')}
 const svg=$('#spec');
 function draw(){const W=svg.clientWidth,H=svg.clientHeight;if(!W||!H)return;
  const L=38,R=10,T=30,B=24,pw=W-L-R,ph=H-T-B,a=view.a*1000,b=view.b*1000,i0=idx(a),i1=idx(b);
