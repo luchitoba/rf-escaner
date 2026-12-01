@@ -107,9 +107,16 @@ ol{padding-left:20px}ol li{margin:6px 0}
 <section id="t-equipos" class="tab band">
 <div class="card">
 <h2>Tus equipos</h2>
-<p class="note">Cargá todos los que se usan juntos, incluido el in-ear. Sennheiser G3/G4: elegí la banda de la etiqueta. Shure: escribí el rango en MHz impreso en la etiqueta del receptor. Las bandas precargadas son de referencia: confirmalas con tu etiqueta. Precargados: tus seis Sennheiser G3 según la foto del rack y los Shure BLX4: MIC-4 (H8), MIC 9 y M.8-E.1 (M15). En el BLX solo se eligen frecuencias de la tabla de grupos y canales de Shure.</p>
+<p class="note">Cargá todos los equipos que se usan juntos, incluido el in-ear. Sennheiser G3/G4 y Shure BLX H8/M15: elegí la banda y el rango se completa solo. Otros equipos: "Rango propio" con los MHz de la etiqueta. Si un equipo no se puede o no se quiere cambiar, marcalo como Fija.</p>
 <div id="list"></div>
 <div class="btns"><button type="button" id="add">Agregar equipo</button></div>
+</div>
+<div class="card" style="margin-top:14px">
+<h3>Pasar tus equipos a otro aparato</h3>
+<p class="note">Exportá la lista en este aparato y abrila en el otro (celular, tablet o PC) con "Importar".</p>
+<div class="btns"><button type="button" id="exp">Exportar equipos</button><button type="button" class="ghost" id="expcp">Copiar como texto</button><button type="button" class="ghost" id="impbtn">Importar archivo</button><input id="impfile" type="file" accept=".json,.txt,application/json,text/plain" hidden></div>
+<details><summary class="note" style="cursor:pointer;min-height:36px;display:flex;align-items:center">O pegá el texto copiado</summary><textarea id="imptxt" spellcheck="false" style="width:100%;min-height:110px;margin-top:6px;font:14px monospace;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);padding:8px"></textarea><div class="btns"><button type="button" class="ghost" id="imppaste">Importar este texto</button></div></details>
+<p class="note" id="impmsg"></p>
 </div>
 </section>
 
@@ -316,6 +323,23 @@ function sysCard(s){const sel=(v,c)=>v===c?' selected':'';
 <div class="row"><label>Desde MHz<input data-f="min" type="number" inputmode="decimal" step="0.025" value="${+s.min}"></label><label>Hasta MHz<input data-f="max" type="number" inputmode="decimal" step="0.025" value="${+s.max}"></label><label>Paso kHz<input data-f="step" type="number" inputmode="numeric" value="${+s.step}"></label></div>
 <div class="row"><label class="grow">Frecuencia MHz${PRE[s.band]?`<select data-f="freq"><option value="">Sin asignar</option>${PRE[s.band].map(([k,g])=>`<option value="${k/1000}"${s.freq>0&&Math.round(s.freq*1000)===k?' selected':''}>${mhz(k)} · ${g}</option>`).join('')}</select>`:`<input data-f="freq" type="number" inputmode="decimal" step="0.025" value="${s.freq>0?(+s.freq).toFixed(3):''}">`}</label><label class="chk"><input type="checkbox" data-f="lock"${s.lock?' checked':''}> Fija</label><button type="button" class="ghost" data-del>Quitar</button></div>
 <p class="st" data-st></p></div>`}
+function expData(){return JSON.stringify({app:'rf-limpio',v:1,fecha:new Date().toISOString(),equipos:systems,margenes:cfg})}
+function doImport(txt){let d;try{d=JSON.parse(String(txt).trim())}catch(e){$('#impmsg').textContent='Ese texto no es una lista de RF limpio.';return}
+ const L=Array.isArray(d)?d:d&&Array.isArray(d.equipos)?d.equipos:null;
+ const ok=L&&L.length&&L.every(s=>s&&typeof s.name==='string'&&isFinite(+s.min)&&isFinite(+s.max));
+ if(!ok){$('#impmsg').textContent='No encontré equipos válidos en eso.';return}
+ prev=JSON.stringify(systems);$('#undo').disabled=false;
+ systems=L.map((s,i)=>({id:+s.id||i+1,name:String(s.name),brand:String(s.brand||'Otra'),kind:String(s.kind||'Micrófono'),band:String(s.band||'custom'),min:+s.min,max:+s.max,step:+s.step||25,freq:s.freq>0?+s.freq:null,lock:!!s.lock}));
+ if(d.margenes&&typeof d.margenes==='object')for(const k of['sp','im3','im5','im33','guard','thr'])if(isFinite(+d.margenes[k]))cfg[k]=+d.margenes[k];
+ document.querySelectorAll('[data-c]').forEach(inp=>inp.value=cfg[inp.dataset.c]);
+ LS.set('chg',null);save();renderList();refresh();renderChg();$('#impmsg').textContent=`Listo: importé ${systems.length} equipos. Si te equivocaste, tocá "Deshacer" en la pestaña Coordinar.`}
+$('#exp').addEventListener('click',async()=>{const txt=expData(),name='rf-limpio-equipos.json';
+ try{const f=new File([txt],name,{type:'application/json'});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'RF limpio · equipos'});$('#impmsg').textContent='Lista compartida.';return}}catch(e){if(e&&e.name==='AbortError')return}
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:'application/json'}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);$('#impmsg').textContent='Guardé el archivo rf-limpio-equipos.json en Descargas.'});
+$('#expcp').addEventListener('click',e=>{const b=e.currentTarget,o=b.textContent;navigator.clipboard.writeText(expData()).then(()=>b.textContent='Copiado',()=>b.textContent='No se pudo copiar').finally(()=>setTimeout(()=>b.textContent=o,1600))});
+$('#impbtn').addEventListener('click',()=>$('#impfile').click());
+$('#impfile').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;const rd=new FileReader();rd.onload=()=>doImport(rd.result);rd.readAsText(f);e.target.value=''});
+$('#imppaste').addEventListener('click',()=>doImport($('#imptxt').value));
 function renderList(){$('#list').innerHTML=systems.length?systems.map(sysCard).join(''):'<p class="mute">Todavía no cargaste equipos.</p>'}
 function onField(e){const f=e.target.dataset.f;if(!f)return;const id=+e.target.closest('.sys').dataset.id,s=systems.find(x=>x.id===id),v=e.target.value;
  if(f==='lock')s.lock=e.target.checked;else if(f==='name'||f==='brand'||f==='kind')s[f]=v;
