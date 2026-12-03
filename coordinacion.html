@@ -64,6 +64,7 @@ button:disabled{opacity:.4;cursor:default}
 details.adv summary{cursor:pointer;font:600 20px "Barlow Condensed",sans-serif;min-height:40px;display:flex;align-items:center}
 .chg{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-top:1px solid var(--line);color:var(--ink);font-size:16px;flex-direction:row}.chg:first-child{border-top:0}.chg input{flex:none;margin-top:3px}.chg b{display:block}.chg.done{opacity:.55}
 .iss{margin:0;padding-left:20px}
+.rank ol{margin:0;padding-left:22px}.rank li{margin:6px 0}button.sm{min-height:34px;padding:2px 10px;font-size:14px;margin-left:4px}
 .lbl{margin:14px 0 4px;font-weight:600;color:var(--mute);font-size:14px}.lbl:first-child{margin-top:4px}.iss li.pb{margin:8px 0}.iss li.pb .st{font-size:15px}.iss li{margin:6px 0}
 table{width:100%;border-collapse:collapse;font-size:15px}th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line)}th{color:var(--mute);font-weight:500}
 td.n{text-align:right;white-space:nowrap}
@@ -270,7 +271,7 @@ function suggest(){prev=JSON.stringify(systems);$('#undo').disabled=false;analyz
   for(let i=0;i<n;i++)for(let j=0;j<n;j++){if(i===j)continue;P.push([2*chosen[i]-chosen[j],cfg.im3],[3*chosen[i]-2*chosen[j],cfg.im5]);
    if(j>i)for(let c=0;c<n;c++)if(c!==i&&c!==j)P.push([chosen[i]+chosen[j]-chosen[c],cfg.im33])}
   const step=Math.max(5,+s.step||25),cur=s.freq>0?Math.round(s.freq*1000):null;let best=null,bs=Infinity;
-  const cands=PRE[s.band]?PRE[s.band].map(x=>x[0]):[];if(!PRE[s.band])for(let k=Math.ceil(s.min*1000/step)*step;k<=s.max*1000;k+=step)cands.push(k);
+  const cands=s.ch&&s.ch.length?s.ch.map(x=>Math.round(x*1000)):PRE[s.band]?PRE[s.band].map(x=>x[0]):[];if(!PRE[s.band]&&!(s.ch&&s.ch.length))for(let k=Math.ceil(s.min*1000/step)*step;k<=s.max*1000;k+=step)cands.push(k);
   const gs=PRE[s.band]?new Set(systems.filter(o=>o!==s&&o.band===s.band&&o.freq>0).flatMap(o=>PRE[s.band].filter(x=>x[0]===Math.round(o.freq*1000)).map(x=>x[1][0]))):null;
   for(const k of cands){
    if(reservedAt(k,cfg.guard)||occ.some(t=>k>t.lo*1000-cfg.guard&&k<t.hi*1000+cfg.guard)||near(k,cfg.sp)||P.some(p=>Math.abs(p[0]-k)<p[1]))continue;
@@ -332,6 +333,7 @@ function sysCard(s){const sel=(v,c)=>v===c?' selected':'';
 <div class="row"><label class="grow">Banda<select data-f="band"><option value="custom"${sel(s.band,'custom')}>Rango propio (escribilo abajo)</option>${Object.keys(BANDS).map(b=>`<option value="${b}"${sel(s.band,b)}>Sennheiser G3/G4 banda ${b} · ${BANDS[b][0]}–${BANDS[b][1]} MHz</option>`).join('')}${Object.keys(BLXB).map(b=>`<option value="${b}"${sel(s.band,b)}>Shure BLX ${BLXB[b][2]} · ${BLXB[b][0]}–${BLXB[b][1]} MHz (grupo y canal)</option>`).join('')}${Object.keys(OTHB).map(b=>`<option value="${b}"${sel(s.band,b)}>${OTHB[b][2]} · ${OTHB[b][0]}–${OTHB[b][1]} MHz (frecuencias fijas)</option>`).join('')}</select></label></div>
 <div class="row"><label>Desde MHz<input data-f="min" type="number" inputmode="decimal" step="0.025" value="${+s.min}"></label><label>Hasta MHz<input data-f="max" type="number" inputmode="decimal" step="0.025" value="${+s.max}"></label><label>Paso kHz<input data-f="step" type="number" inputmode="numeric" value="${+s.step}"></label></div>
 <div class="row"><label class="grow">Frecuencia MHz${PRE[s.band]?`<select data-f="freq"><option value="">Sin asignar</option>${PRE[s.band].map(([k,g])=>`<option value="${k/1000}"${s.freq>0&&Math.round(s.freq*1000)===k?' selected':''}>${mhz(k)} · ${g}</option>`).join('')}</select>`:`<input data-f="freq" type="number" inputmode="decimal" step="0.025" value="${s.freq>0?(+s.freq).toFixed(3):''}">`}</label><label class="chk"><input type="checkbox" data-f="lock"${s.lock?' checked':''}> Fija</label><button type="button" class="ghost" data-del>Quitar</button></div>
+${!PRE[s.band]&&!BANDS[s.band]?`<div class="row"><label class="grow">Canales fijos del equipo (MHz, en orden: canal 1, canal 2…)<input data-f="ch" inputmode="decimal" placeholder="Ej: 774.100, 775.300, 777.900" value="${esc((s.ch||[]).map(x=>(+x).toFixed(3)).join(', '))}"></label></div><div data-rank></div>`:''}
 <p class="st" data-st></p></div>`}
 function showMeta(){const m=$('#metatxt');if(m)m.textContent=metaTxt();const p=$('#metapill');if(p)p.textContent='Lista: '+metaTxt()}
 function expData(){return JSON.stringify({app:'rf-limpio',v:2,fecha:new Date().toISOString(),modificado:meta&&meta.t||null,aparato:meta&&meta.dev||devName,equipos:systems,margenes:cfg})}
@@ -344,7 +346,7 @@ function doImport(txt,force){let d;try{d=JSON.parse(String(txt).trim())}catch(e)
  const ok=L&&L.length&&L.every(s=>s&&typeof s.name==='string'&&isFinite(+s.min)&&isFinite(+s.max));
  if(!ok){$('#impmsg').textContent='No encontré equipos válidos en eso.';return}
  prev=JSON.stringify(systems);$('#undo').disabled=false;
- systems=L.map((s,i)=>({id:+s.id||i+1,name:String(s.name),brand:String(s.brand||'Otra'),kind:String(s.kind||'Micrófono'),band:String(s.band||'custom'),min:+s.min,max:+s.max,step:+s.step||25,freq:s.freq>0?+s.freq:null,lock:!!s.lock}));
+ systems=L.map((s,i)=>({id:+s.id||i+1,name:String(s.name),brand:String(s.brand||'Otra'),kind:String(s.kind||'Micrófono'),band:String(s.band||'custom'),min:+s.min,max:+s.max,step:+s.step||25,freq:s.freq>0?+s.freq:null,lock:!!s.lock,...(Array.isArray(s.ch)?{ch:s.ch.map(Number).filter(isFinite)}:{})}));
  if(d.margenes&&typeof d.margenes==='object')for(const k of['sp','im3','im5','im33','guard','thr'])if(isFinite(+d.margenes[k]))cfg[k]=+d.margenes[k];
  document.querySelectorAll('[data-c]').forEach(inp=>inp.value=cfg[inp.dataset.c]);
  LS.set('chg',null);LS.set('sys3',systems);LS.set('cfg',cfg);lastSys=JSON.stringify(systems);meta={t:isFinite(im)?d.modificado:new Date().toISOString(),dev:d.aparato||'otro aparato'};LS.set('sysmeta',meta);showMeta();renderList();refresh();renderChg();$('#impmsg').textContent=`Listo: importé ${systems.length} equipo${systems.length===1?'':'s'} (lista del ${fmtT(meta.t)} en ${meta.dev}). Si te equivocaste, tocá "Deshacer" en la pestaña Coordinar.`}
@@ -357,13 +359,29 @@ $('#expcp').addEventListener('click',e=>{const b=e.currentTarget,o=b.textContent
 $('#impbtn').addEventListener('click',()=>$('#impfile').click());
 $('#impfile').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;const rd=new FileReader();rd.onload=()=>doImport(rd.result);rd.readAsText(f);e.target.value=''});
 $('#imppaste').addEventListener('click',()=>doImport($('#imptxt').value));
+function conflictFor(s,k){const O=systems.filter(o=>o!==s&&o.freq>0).map(o=>[Math.round(o.freq*1000),o.name]),n=O.length,R=[];
+ for(const [f,nm] of O)if(Math.abs(f-k)<cfg.sp)R.push(`muy cerca de ${nm}`);
+ for(let i=0;i<n;i++)for(let j=0;j<n;j++){if(i===j)continue;const a=O[i][0],b=O[j][0];
+  if(Math.abs(2*a-b-k)<cfg.im3||Math.abs(3*a-2*b-k)<cfg.im5)R.push(`le cae intermodulación de ${O[i][1]} y ${O[j][1]}`);
+  if(j>i)for(let c=0;c<n;c++){if(c!==i&&c!==j&&Math.abs(a+b-O[c][0]-k)<cfg.im33)R.push(`le cae intermodulación de ${O[i][1]}, ${O[j][1]} y ${O[c][1]}`)}}
+ for(let i=0;i<n;i++){const a=O[i][0];for(const [f,nm] of O){if(f===a)continue;if(Math.abs(2*k-a-f)<cfg.im3||Math.abs(2*a-k-f)<cfg.im3||Math.abs(3*k-2*a-f)<cfg.im5||Math.abs(3*a-2*k-f)<cfg.im5)R.push(`ensucia a ${nm}`)}
+  for(let j=0;j<n;j++){if(j===i)continue;const b=O[j][0];for(const [f,nm] of O){if(f!==a&&f!==b&&Math.abs(k+a-b-f)<cfg.im33)R.push(`ensucia a ${nm}`)}}}
+ return [...new Set(R)]}
+function rankCh(s){if(!(s.ch&&s.ch.length))return'';const cur=s.freq>0?Math.round(s.freq*1000):null;
+ const L=s.ch.map((f,i)=>{const k=Math.round(f*1000),lv=real()?level(k):-Infinity,rel=isFinite(lv)?lv-floor:null,cf=conflictFor(s,k);return{n:i+1,f,k,rel,cf,sc:(rel===null?50:rel)+(cf.length?200:0)}}).sort((a,b)=>a.sc-b.sc);
+ const scanned=L.some(x=>x.rel!==null);
+ return`<div class="rank"><p class="lbl" style="margin-top:4px">Canales, del mejor al peor${scanned?'':' (falta escanear su rango)'}</p><ol>${L.map((x,j)=>{const st=x.cf.length?`<span class="bad">${esc(x.cf[0])}</span>`:x.rel===null?'<span class="mute">sin escanear</span>':x.rel>cfg.thr?'<span class="bad">ocupado</span>':x.rel>cfg.thr/2?'<span class="warn">dudoso</span>':'<span class="ok">limpio</span>';
+  return`<li><b>Canal ${x.n}</b> · ${x.f.toFixed(3)} MHz${x.rel!==null?` · ${(x.rel>=0?'+':'')+x.rel.toFixed(0)} dB`:''} · ${st}${j===0&&scanned&&!x.cf.length?' · <b class="ok">el mejor</b>':''}${cur===x.k?' <span class="mute">(el que usás ahora)</span>':` <button type="button" class="ghost sm" data-usech="${x.f}">Usar este</button>`}</li>`}).join('')}</ol>${scanned?'':'<p class="note">En Escanear, abrí "Escaneo manual y ajustes", elegí el rango de este equipo, barré y tocá "Enviar a Coordinar".</p>'}</div>`}
 function renderList(){$('#list').innerHTML=systems.length?systems.map(sysCard).join(''):'<p class="mute">Todavía no cargaste equipos.</p>'}
 function onField(e){const f=e.target.dataset.f;if(!f)return;const id=+e.target.closest('.sys').dataset.id,s=systems.find(x=>x.id===id),v=e.target.value;
  if(f==='lock')s.lock=e.target.checked;else if(f==='name'||f==='brand'||f==='kind')s[f]=v;
  else if(f==='band'){s.band=v;if(BANDS[v]){s.min=BANDS[v][0];s.max=BANDS[v][1];s.brand='Sennheiser'}if(BLXB[v]){s.min=BLXB[v][0];s.max=BLXB[v][1];s.brand='Shure'}if(OTHB[v]){s.min=OTHB[v][0];s.max=OTHB[v][1];s.brand=OTHB[v][3];s.lock=true;if(!(s.freq>=s.min&&s.freq<=s.max))s.freq=OTHB[v][1]}}
- else if(f==='freq')s.freq=v===''?null:parseFloat(v)||null;else{const n=parseFloat(v);if(isFinite(n))s[f]=n;if(f!=='step')s.band='custom'}
+ else if(f==='freq')s.freq=v===''?null:parseFloat(v)||null;
+ else if(f==='ch'){s.ch=v.replace(/,\s+/g,' ').split(/[;\s]+/).flatMap(x=>x.includes('.')&&x.includes(',')?x.split(','):[x.replace(',','.')]).map(parseFloat).filter(x=>isFinite(x)&&x>=s.min-.001&&x<=s.max+.001);e.target.value=s.ch.map(x=>x.toFixed(3)).join(', ')}
+ else{const n=parseFloat(v);if(isFinite(n))s[f]=n;if(f!=='step')s.band='custom'}
  save();if(f==='band'||(f==='freq'&&PRE[s.band])||((f==='min'||f==='max')&&e.type==='change'))renderList();refresh()}
-$('#list').addEventListener('change',onField);$('#list').addEventListener('input',e=>{if(e.target.dataset.f==='name')onField(e)});
+$('#list').addEventListener('change',onField);
+$('#list').addEventListener('click',e=>{const b=e.target.closest('[data-usech]');if(!b)return;const s=systems.find(x=>x.id===+b.closest('.sys').dataset.id);if(!s)return;s.freq=+b.dataset.usech;save();renderList();refresh()});$('#list').addEventListener('input',e=>{if(e.target.dataset.f==='name')onField(e)});
 $('#list').addEventListener('click',e=>{if(!e.target.closest('[data-del]'))return;const id=+e.target.closest('.sys').dataset.id;prev=JSON.stringify(systems);$('#undo').disabled=false;systems=systems.filter(s=>s.id!==id);save();renderList();refresh()});
 $('#add').addEventListener('click',()=>{const id=Math.max(0,...systems.map(s=>s.id))+1;systems.push({id,name:'Equipo '+id,brand:'Sennheiser',kind:'Micrófono',band:'A',min:516,max:558,step:25,freq:null,lock:false});save();renderList();refresh();const c=$('#list').lastElementChild;c.scrollIntoView({block:'center'});c.querySelector('input').focus()});
 
@@ -433,7 +451,7 @@ function refresh(){calcTV();analyze();
  $('#probs').innerHTML=(P.length?`<p class="lbl">Con problemas</p><ul class="iss">${P.map(it).join('')}</ul>`:'')+(W.length?`<p class="lbl">Para vigilar</p><ul class="iss">${W.map(it).join('')}</ul>`:'')+(NS.length?`<p class="lbl">Sin escanear todavía</p><p class="mute" style="margin:0">${esc(NS.map(s=>s.name).join(', '))}. No tienen choques con los demás; para saber si su banda está limpia, hacé "Escanear todo".</p>`:'');}
  $('#issues').innerHTML=A.issues.length?A.issues.slice(0,30).map(x=>`<li>${esc(x)}</li>`).join('')+(A.issues.length>30?`<li>y ${A.issues.length-30} más</li>`:''):'<li class="mute">Sin choques de separación ni intermodulación entre tus equipos.</li>';
  $('#ftab').innerHTML=systems.map(s=>{const t=A.st[s.id];return`<tr><td>${esc(s.name)}</td><td class="n">${s.freq>0?mhz(Math.round(s.freq*1000))+' MHz':'—'}${gcOf(s)?'<br><span class="mute">'+esc(gcOf(s))+'</span>':''}</td><td class="n">${isFinite(t.lv)?((t.lv-floor)>=0?'+':'')+(t.lv-floor).toFixed(0)+' dB':'—'}</td><td><span class="st ${t.cls}">${esc(t.t)}</span></td></tr>`}).join('');
- document.querySelectorAll('.sys').forEach(c=>{const t=A.st[+c.dataset.id];if(t){const p=c.querySelector('[data-st]');p.className='st '+t.cls;const s=systems.find(x=>x.id===+c.dataset.id),g=s?gcOf(s):'';p.textContent=t.t+(g?' · '+g:'')}});
+ document.querySelectorAll('.sys').forEach(c=>{const t=A.st[+c.dataset.id];const rk=c.querySelector('[data-rank]');if(rk){const s0=systems.find(x=>x.id===+c.dataset.id);rk.innerHTML=s0?rankCh(s0):''}if(t){const p=c.querySelector('[data-st]');p.className='st '+t.cls;const s=systems.find(x=>x.id===+c.dataset.id),g=s?gcOf(s):'';p.textContent=t.t+(g?' · '+g:'')}});
 
 
  const bands=[...new Map(systems.map(s=>[s.min+'-'+s.max,s])).values()];
