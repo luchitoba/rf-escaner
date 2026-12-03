@@ -142,7 +142,7 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const LS={get(k,d){try{const v=localStorage.getItem('rfe-'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('rfe-'+k,JSON.stringify(v))}catch(e){}}};
 const FS=2048000,N=1024,SEG=32,USE=850000,DCX=12000,STEP=800000,BIN=25000;
 const RES=[[450,470,'Red móvil 450'],[608,614,'Canal 37'],[698,748,'4G: celulares'],[758,806,'4G: antenas'],[824,894,'Celular 850']];
-const PRESETS=[['Sennheiser B',626,668],['Sennheiser C',734,776],['Shure H8',518,542],['Shure M15',662,686],['Todos tus equipos',516,778],['TV',470,698]];
+const PRESETS=[['Sennheiser B',626,668],['Sennheiser C',734,776],['Shure H8',518,542],['Shure M15',662,686],['AKG B2',772,780],['Todos tus equipos',516,780],['TV',470,698]];
 
 let cfg=Object.assign({a:626,b:668,gain:25,agc:false,ppm:0,thr:10,marks:''},LS.get('cfg',{}));
 let provider=null,dev=null,fake=false,running=false,stopReq=false;
