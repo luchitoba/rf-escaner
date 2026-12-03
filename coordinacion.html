@@ -114,7 +114,9 @@ ol{padding-left:20px}ol li{margin:6px 0}
 </div>
 <div class="card" style="margin-top:14px">
 <h3>Pasar tus equipos a otro aparato</h3>
-<p class="note">Exportá la lista en este aparato y abrila en el otro (celular, tablet o PC) con "Importar".</p>
+<p style="margin:0 0 6px"><b>Lista modificada:</b> <span id="metatxt"></span></p>
+<div class="row"><label>Nombre de este aparato<input id="devname" maxlength="24" placeholder="Celular, Tablet, PC…"></label></div>
+<p class="note">Exportá la lista en el aparato que tenga la fecha más nueva y abrila en el otro con "Importar". Si intentás importar una lista más vieja que la que tenés, la app te avisa.</p>
 <div class="btns"><button type="button" id="exp">Exportar equipos</button><button type="button" class="ghost" id="expcp">Copiar como texto</button><button type="button" class="ghost" id="impbtn">Importar archivo</button><input id="impfile" type="file" accept=".json,.txt,application/json,text/plain" hidden></div>
 <details><summary class="note" style="cursor:pointer;min-height:36px;display:flex;align-items:center">O pegá el texto copiado</summary><textarea id="imptxt" spellcheck="false" style="width:100%;min-height:110px;margin-top:6px;font:14px monospace;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);padding:8px"></textarea><div class="btns"><button type="button" class="ghost" id="imppaste">Importar este texto</button></div></details>
 <p class="note" id="impmsg"></p>
@@ -203,7 +205,11 @@ let cfg=Object.assign({sp:400,im3:100,im5:50,im33:50,guard:500,thr:10},LS.get('c
 let checks=LS.get('chk',{});
 let scan=LS.get('scan',null)||demoScan();
 let view={a:470,b:698},prev=null,floor=0,A={issues:[],prods:[],st:{}},geo=null;
-const save=()=>{LS.set('sys3',systems);LS.set('cfg',cfg)};
+const guessDev=()=>{const u=navigator.userAgent;return /Android/.test(u)?(/Mobile/.test(u)?'Celular':'Tablet'):/iPad/.test(u)?'Tablet':/iPhone/.test(u)?'Celular':/Windows/.test(u)?'PC':/Mac/.test(u)?'Mac':'Este aparato'};
+let devName=LS.get('devname',null)||guessDev(),meta=LS.get('sysmeta',null),lastSys=JSON.stringify(systems);
+const fmtT=s=>{try{const d=new Date(s);return d.toLocaleDateString('es-AR',{day:'2-digit',month:'2-digit',year:'2-digit'})+' '+d.toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit',hour12:false})}catch(e){return s}};
+const metaTxt=()=>meta?`${fmtT(meta.t)} en ${meta.dev}`:'sin registro todavía';
+const save=()=>{const js=JSON.stringify(systems);if(js!==lastSys){lastSys=js;meta={t:new Date().toISOString(),dev:devName};LS.set('sysmeta',meta)}LS.set('sys3',systems);LS.set('cfg',cfg);if(typeof showMeta==='function')showMeta()};
 
 function calcFloor(){const a=[...scan.av].sort((x,y)=>x-y);floor=a[Math.floor(a.length/2)]||0}
 function idx(k){let lo=0,hi=scan.f.length;while(lo<hi){const m=(lo+hi)>>1;if(scan.f[m]<k)lo=m+1;else hi=m}return lo}
@@ -327,8 +333,13 @@ function sysCard(s){const sel=(v,c)=>v===c?' selected':'';
 <div class="row"><label>Desde MHz<input data-f="min" type="number" inputmode="decimal" step="0.025" value="${+s.min}"></label><label>Hasta MHz<input data-f="max" type="number" inputmode="decimal" step="0.025" value="${+s.max}"></label><label>Paso kHz<input data-f="step" type="number" inputmode="numeric" value="${+s.step}"></label></div>
 <div class="row"><label class="grow">Frecuencia MHz${PRE[s.band]?`<select data-f="freq"><option value="">Sin asignar</option>${PRE[s.band].map(([k,g])=>`<option value="${k/1000}"${s.freq>0&&Math.round(s.freq*1000)===k?' selected':''}>${mhz(k)} · ${g}</option>`).join('')}</select>`:`<input data-f="freq" type="number" inputmode="decimal" step="0.025" value="${s.freq>0?(+s.freq).toFixed(3):''}">`}</label><label class="chk"><input type="checkbox" data-f="lock"${s.lock?' checked':''}> Fija</label><button type="button" class="ghost" data-del>Quitar</button></div>
 <p class="st" data-st></p></div>`}
-function expData(){return JSON.stringify({app:'rf-limpio',v:1,fecha:new Date().toISOString(),equipos:systems,margenes:cfg})}
-function doImport(txt){let d;try{d=JSON.parse(String(txt).trim())}catch(e){$('#impmsg').textContent='Ese texto no es una lista de RF limpio.';return}
+function showMeta(){const m=$('#metatxt');if(m)m.textContent=metaTxt();const p=$('#metapill');if(p)p.textContent='Lista: '+metaTxt()}
+function expData(){return JSON.stringify({app:'rf-limpio',v:2,fecha:new Date().toISOString(),modificado:meta&&meta.t||null,aparato:meta&&meta.dev||devName,equipos:systems,margenes:cfg})}
+let pendImp=null;
+function doImport(txt,force){let d;try{d=JSON.parse(String(txt).trim())}catch(e){$('#impmsg').textContent='Ese texto no es una lista de RF limpio.';return}
+ const im=d&&d.modificado?Date.parse(d.modificado):NaN,mine=meta?Date.parse(meta.t):NaN;
+ if(!force&&isFinite(mine)&&(!isFinite(im)||im<mine)){pendImp=txt;$('#impmsg').innerHTML=`<span class="warn">Cuidado: la lista que querés importar ${isFinite(im)?`es del ${esc(fmtT(d.modificado))}${d.aparato?' ('+esc(d.aparato)+')':''}`:'no tiene fecha'}, y la de este aparato es más nueva (${esc(metaTxt())}).</span> <button type="button" class="ghost" id="impforce" style="min-height:36px;padding:4px 12px;margin-top:6px">Importar igual</button>`;return}
+ pendImp=null;
  const L=Array.isArray(d)?d:d&&Array.isArray(d.equipos)?d.equipos:null;
  const ok=L&&L.length&&L.every(s=>s&&typeof s.name==='string'&&isFinite(+s.min)&&isFinite(+s.max));
  if(!ok){$('#impmsg').textContent='No encontré equipos válidos en eso.';return}
@@ -336,7 +347,9 @@ function doImport(txt){let d;try{d=JSON.parse(String(txt).trim())}catch(e){$('#i
  systems=L.map((s,i)=>({id:+s.id||i+1,name:String(s.name),brand:String(s.brand||'Otra'),kind:String(s.kind||'Micrófono'),band:String(s.band||'custom'),min:+s.min,max:+s.max,step:+s.step||25,freq:s.freq>0?+s.freq:null,lock:!!s.lock}));
  if(d.margenes&&typeof d.margenes==='object')for(const k of['sp','im3','im5','im33','guard','thr'])if(isFinite(+d.margenes[k]))cfg[k]=+d.margenes[k];
  document.querySelectorAll('[data-c]').forEach(inp=>inp.value=cfg[inp.dataset.c]);
- LS.set('chg',null);save();renderList();refresh();renderChg();$('#impmsg').textContent=`Listo: importé ${systems.length} equipos. Si te equivocaste, tocá "Deshacer" en la pestaña Coordinar.`}
+ LS.set('chg',null);LS.set('sys3',systems);LS.set('cfg',cfg);lastSys=JSON.stringify(systems);meta={t:isFinite(im)?d.modificado:new Date().toISOString(),dev:d.aparato||'otro aparato'};LS.set('sysmeta',meta);showMeta();renderList();refresh();renderChg();$('#impmsg').textContent=`Listo: importé ${systems.length} equipo${systems.length===1?'':'s'} (lista del ${fmtT(meta.t)} en ${meta.dev}). Si te equivocaste, tocá "Deshacer" en la pestaña Coordinar.`}
+$('#impmsg').addEventListener('click',e=>{if(e.target.id==='impforce'&&pendImp)doImport(pendImp,true)});
+$('#devname').value=devName;$('#devname').addEventListener('change',e=>{devName=e.target.value.trim()||guessDev();e.target.value=devName;LS.set('devname',devName)});
 $('#exp').addEventListener('click',async()=>{const txt=expData(),name='rf-limpio-equipos.json';
  try{const f=new File([txt],name,{type:'application/json'});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'RF limpio · equipos'});$('#impmsg').textContent='Lista compartida.';return}}catch(e){if(e&&e.name==='AbortError')return}
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:'application/json'}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);$('#impmsg').textContent='Guardé el archivo rf-limpio-equipos.json en Descargas.'});
@@ -413,7 +426,7 @@ $('#guide').addEventListener('change',e=>{const id=e.target.dataset.g;if(!id)ret
 
 function refresh(){calcTV();analyze();
  const nb=systems.filter(s=>A.st[s.id]?.cls==='bad').length;
- $('#strip').innerHTML=`<span class="pill">${systems.length} equipo${systems.length===1?'':'s'}</span><span class="pill ${nb?'bad':'ok'}">${nb?nb+' con problemas':'Todo limpio'}</span><span class="pill">${scan.src==='ejemplo'?'Escaneo de ejemplo':'Escaneo: '+esc(scan.src)}</span>`;
+ $('#strip').innerHTML=`<span class="pill">${systems.length} equipo${systems.length===1?'':'s'}</span><span class="pill ${nb?'bad':'ok'}">${nb?nb+' con problemas':'Todo limpio'}</span><span class="pill">${scan.src==='ejemplo'?'Escaneo de ejemplo':'Escaneo: '+esc(scan.src)}</span><span class="pill" id="metapill">Lista: ${esc(metaTxt())}</span>`;
  $('#ctitle').textContent=nb?`${nb} equipo${nb>1?'s':''} para resolver`:systems.some(s=>s.freq>0)?'Todo coordinado':'Asigná frecuencias';
  {const P=systems.filter(s=>A.st[s.id]?.cls==='bad'),W=systems.filter(s=>A.st[s.id]?.cls==='warn'&&!A.st[s.id].ns),NS=systems.filter(s=>A.st[s.id]?.ns);
  const it=s=>`<li class="pb"><b>${esc(s.name)}</b>${s.freq>0?' · '+mhz(Math.round(s.freq*1000))+' MHz':''}${s.lock?' · fija':''}<br><span class="st ${A.st[s.id].cls}">${esc(A.st[s.id].t)}</span>${s.lock&&A.st[s.id].cls==='bad'?'<br><span class="mute">Está marcada como Fija: la app no la mueve. Sacale "Fija" en Equipos si querés que la resuelva.</span>':''}</li>`;
@@ -434,7 +447,7 @@ function refresh(){calcTV();analyze();
 function route(){const h=(location.hash||'#frecuencias').slice(1),ok=['espectro','equipos','frecuencias','guia'].includes(h)?h:'frecuencias';
  document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('on',t.id==='t-'+ok));document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+ok));if(ok==='espectro')requestAnimationFrame(draw)}
 addEventListener('hashchange',route);
-calcFloor();renderList();renderGuide();refresh();renderChg();
+calcFloor();renderList();renderGuide();refresh();renderChg();showMeta();
 if(systems.length)setView(Math.floor(Math.min(...systems.map(s=>s.min))-4),Math.ceil(Math.max(...systems.map(s=>s.max))+4));else setView(470,698);route();
 }
 </script>
