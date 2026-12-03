@@ -227,7 +227,7 @@ function analyze(){const act=systems.filter(s=>s.freq>0),F=act.map(s=>Math.round
   if(j>i)for(let c=0;c<F.length;c++)if(c!==i&&c!==j)prods.push({k:F[i]+F[j]-F[c],o:33,tol:cfg.im33,d:`${nm[i]} + ${nm[j]} − ${nm[c]}`,src:[i,j,c]})}
  const on={3:'de 3er orden',5:'de 5º orden',33:'de 3 transmisores'};
  for(const p of prods)for(let c=0;c<F.length;c++){if(p.src.includes(c))continue;const d=Math.abs(p.k-F[c]);if(d<p.tol){issues.push(`Intermodulación ${on[p.o]}: ${p.d} cae a ${d} kHz de ${nm[c]}`);bad.add(act[c].id);p.hit=true}}
- const st={};for(const s of systems){let cls='mute',t='Sin frecuencia asignada',lv=-Infinity;
+ const st={};for(const s of systems){let cls='mute',t='Sin frecuencia asignada',lv=-Infinity,ns=false;
   if(s.freq>0){const k=Math.round(s.freq*1000),r=reservedAt(k),w=warnAt(k);lv=real()?level(k):-Infinity;const has=isFinite(lv);
    if(k<s.min*1000||k>s.max*1000){cls='bad';t='Fuera del rango del equipo'}
    else if(r){cls='bad';t='En zona reservada: '+r[2]}
@@ -236,9 +236,9 @@ function analyze(){const act=systems.filter(s=>s.freq>0),F=act.map(s=>Math.round
    else if(w){cls='warn';t='En el hueco central del 4G: se puede usar, pero vigilala'}
    else if(has&&lv>floor+cfg.thr/2){cls='warn';t='Dudosa: algo de señal cerca'}
    else if(has){cls='ok';t='Limpia y coordinada'}
-   else if(real()){cls='warn';t='Coordinada, pero el escaneo no cubre esta zona'}
+   else if(real()){cls='mute';t='Coordinada, falta escanear su banda';ns=true}
    else{cls='ok';t='Coordinada (falta tu escaneo)'}}
-  st[s.id]={cls,t,lv}}
+  st[s.id]={cls,t,lv,ns}}
  A={issues,prods,st}}
 
 function chgText(s,to){const f=mhz(to);
@@ -415,9 +415,9 @@ function refresh(){calcTV();analyze();
  const nb=systems.filter(s=>A.st[s.id]?.cls==='bad').length;
  $('#strip').innerHTML=`<span class="pill">${systems.length} equipo${systems.length===1?'':'s'}</span><span class="pill ${nb?'bad':'ok'}">${nb?nb+' con problemas':'Todo limpio'}</span><span class="pill">${scan.src==='ejemplo'?'Escaneo de ejemplo':'Escaneo: '+esc(scan.src)}</span>`;
  $('#ctitle').textContent=nb?`${nb} equipo${nb>1?'s':''} para resolver`:systems.some(s=>s.freq>0)?'Todo coordinado':'Asigná frecuencias';
- {const P=systems.filter(s=>A.st[s.id]?.cls==='bad'),W=systems.filter(s=>A.st[s.id]?.cls==='warn');
+ {const P=systems.filter(s=>A.st[s.id]?.cls==='bad'),W=systems.filter(s=>A.st[s.id]?.cls==='warn'&&!A.st[s.id].ns),NS=systems.filter(s=>A.st[s.id]?.ns);
  const it=s=>`<li class="pb"><b>${esc(s.name)}</b>${s.freq>0?' · '+mhz(Math.round(s.freq*1000))+' MHz':''}${s.lock?' · fija':''}<br><span class="st ${A.st[s.id].cls}">${esc(A.st[s.id].t)}</span>${s.lock&&A.st[s.id].cls==='bad'?'<br><span class="mute">Está marcada como Fija: la app no la mueve. Sacale "Fija" en Equipos si querés que la resuelva.</span>':''}</li>`;
- $('#probs').innerHTML=(P.length?`<p class="lbl">Con problemas</p><ul class="iss">${P.map(it).join('')}</ul>`:'')+(W.length?`<p class="lbl">Para vigilar</p><ul class="iss">${W.map(it).join('')}</ul>`:'');}
+ $('#probs').innerHTML=(P.length?`<p class="lbl">Con problemas</p><ul class="iss">${P.map(it).join('')}</ul>`:'')+(W.length?`<p class="lbl">Para vigilar</p><ul class="iss">${W.map(it).join('')}</ul>`:'')+(NS.length?`<p class="lbl">Sin escanear todavía</p><p class="mute" style="margin:0">${esc(NS.map(s=>s.name).join(', '))}. No tienen choques con los demás; para saber si su banda está limpia, hacé "Escanear todo".</p>`:'');}
  $('#issues').innerHTML=A.issues.length?A.issues.slice(0,30).map(x=>`<li>${esc(x)}</li>`).join('')+(A.issues.length>30?`<li>y ${A.issues.length-30} más</li>`:''):'<li class="mute">Sin choques de separación ni intermodulación entre tus equipos.</li>';
  $('#ftab').innerHTML=systems.map(s=>{const t=A.st[s.id];return`<tr><td>${esc(s.name)}</td><td class="n">${s.freq>0?mhz(Math.round(s.freq*1000))+' MHz':'—'}${gcOf(s)?'<br><span class="mute">'+esc(gcOf(s))+'</span>':''}</td><td class="n">${isFinite(t.lv)?((t.lv-floor)>=0?'+':'')+(t.lv-floor).toFixed(0)+' dB':'—'}</td><td><span class="st ${t.cls}">${esc(t.t)}</span></td></tr>`}).join('');
  document.querySelectorAll('.sys').forEach(c=>{const t=A.st[+c.dataset.id];if(t){const p=c.querySelector('[data-st]');p.className='st '+t.cls;const s=systems.find(x=>x.id===+c.dataset.id),g=s?gcOf(s):'';p.textContent=t.t+(g?' · '+g:'')}});
