@@ -173,7 +173,7 @@ const M15ROWS=[[0,'685.050 684.700 685.450 663.225 685.075'],[1,'662.400 662.350
 const mkPre=rows=>rows.flatMap(([ch,s])=>s.split(' ').map((f,i)=>[Math.round(+f*1000),G15[i]+ch])).sort((a,b)=>a[0]-b[0]);
 const PRE={blxH8:mkPre(H8ROWS),blxM15:mkPre(M15ROWS)};
 const BLXB={blxH8:[518,542,'H8'],blxM15:[662,686,'M15']};
-const OTHB={akgB2:[774.1,777.9,'AKG Perception B2','AKG']};
+const OTHB={akgB2:[774.1,777.9,'AKG Perception B2','AKG',[774.1,774.5,775.5,777.2,777.9]]};
 const gcOf=s=>{if(!PRE[s.band]||!(s.freq>0))return'';const k=Math.round(s.freq*1000),m=PRE[s.band].filter(x=>x[0]===k).map(x=>x[1]);return m.length?'grupo/canal '+m.join(' o '):'no figura en la tabla del equipo'};
 const WARNZ=[[748,758,'Hueco central del 4G']];
 const real=()=>scan.src!=='ejemplo';
@@ -375,7 +375,7 @@ function rankCh(s){if(!(s.ch&&s.ch.length))return'';const cur=s.freq>0?Math.roun
 function renderList(){$('#list').innerHTML=systems.length?systems.map(sysCard).join(''):'<p class="mute">Todavía no cargaste equipos.</p>'}
 function onField(e){const f=e.target.dataset.f;if(!f)return;const id=+e.target.closest('.sys').dataset.id,s=systems.find(x=>x.id===id),v=e.target.value;
  if(f==='lock')s.lock=e.target.checked;else if(f==='name'||f==='brand'||f==='kind')s[f]=v;
- else if(f==='band'){s.band=v;if(BANDS[v]){s.min=BANDS[v][0];s.max=BANDS[v][1];s.brand='Sennheiser'}if(BLXB[v]){s.min=BLXB[v][0];s.max=BLXB[v][1];s.brand='Shure'}if(OTHB[v]){s.min=OTHB[v][0];s.max=OTHB[v][1];s.brand=OTHB[v][3];s.lock=true;if(!(s.freq>=s.min&&s.freq<=s.max))s.freq=OTHB[v][1]}}
+ else if(f==='band'){s.band=v;if(BANDS[v]){s.min=BANDS[v][0];s.max=BANDS[v][1];s.brand='Sennheiser'}if(BLXB[v]){s.min=BLXB[v][0];s.max=BLXB[v][1];s.brand='Shure'}if(OTHB[v]){s.min=OTHB[v][0];s.max=OTHB[v][1];s.brand=OTHB[v][3];s.lock=true;if(!(s.ch&&s.ch.length)&&OTHB[v][4])s.ch=OTHB[v][4].slice();if(!(s.freq>=s.min&&s.freq<=s.max))s.freq=OTHB[v][1]}}
  else if(f==='freq')s.freq=v===''?null:parseFloat(v)||null;
  else if(f==='ch'){s.ch=v.replace(/,\s+/g,' ').split(/[;\s]+/).flatMap(x=>x.includes('.')&&x.includes(',')?x.split(','):[x.replace(',','.')]).map(parseFloat).filter(x=>isFinite(x)&&x>=s.min-.001&&x<=s.max+.001);e.target.value=s.ch.map(x=>x.toFixed(3)).join(', ')}
  else{const n=parseFloat(v);if(isFinite(n))s[f]=n;if(f!=='step')s.band='custom'}

@@ -47,7 +47,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%}
 .row{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin-bottom:10px}
 label{display:flex;flex-direction:column;font-size:14px;color:var(--mute);gap:4px;flex:1 1 110px}
 label.chk{flex-direction:row;align-items:center;gap:8px;flex:0 0 auto;min-height:44px;color:var(--ink);font-size:16px}
-input,textarea{font:16px Barlow,sans-serif;color:var(--ink);min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:8px 10px;width:100%}
+input,textarea,select{font:16px Barlow,sans-serif;color:var(--ink);min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:8px 10px;width:100%}
 textarea{min-height:150px;font-size:15px}
 input[type=checkbox]{width:22px;height:22px;min-height:0;accent-color:var(--acc)}input[type=range]{padding:0;accent-color:var(--acc)}
 :focus-visible{outline:3px solid var(--acc);outline-offset:2px}
@@ -71,6 +71,7 @@ td.n{text-align:right;white-space:nowrap}
 .hero h2{font-size:30px;margin:0 0 6px}.steps{margin:0 0 6px;padding-left:20px}.steps li{margin:4px 0}
 #auto,#verify{min-height:52px;font-size:18px;padding:10px 26px}
 .lbl2{margin:10px 0 6px;font-weight:600}.use{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:2px 10px}.use label{flex-direction:row;align-items:center;gap:8px;min-height:40px;color:var(--ink);font-size:16px}.use label span{color:var(--mute);font-size:13px}button.sm{min-height:36px;padding:4px 12px;font-size:14px}
+.bestch{margin:12px 0 6px;padding:12px 14px;border-radius:12px;background:rgba(63,207,149,.12);border:1px solid rgba(63,207,149,.4);font-size:18px}.bestch b{font-size:24px}.bestch.bad{background:rgba(255,90,54,.1);border-color:rgba(255,90,54,.4);color:var(--ink)}tr.bestrow td{background:rgba(63,207,149,.08)}
 #vres h4{font:600 19px "Barlow Condensed",sans-serif;margin:14px 0 4px}#vres ul{margin:0;padding-left:20px}#vres li{margin:6px 0}
 .btnlink{display:inline-flex;align-items:center;min-height:48px;padding:8px 20px;border-radius:10px;background:var(--acc);color:var(--bg);font-weight:600;text-decoration:none}
 details.adv{margin-top:14px}details.adv summary{cursor:pointer;font:600 20px "Barlow Condensed",sans-serif;min-height:40px;display:flex;align-items:center}details.adv h3{margin-top:18px;font-size:19px}
@@ -79,7 +80,7 @@ a{color:var(--acc)}
 @media(max-width:600px){table{font-size:14px}}
 </style></head><body>
 <header>
-<div class="top"><nav class="tabs"><a class="on" href="index.html">1 · Escanear</a><a href="coordinacion.html">2 · Coordinar</a></nav>
+<div class="bestrow"><nav class="tabs"><a class="on" href="index.html">1 · Escanear</a><a href="coordinacion.html">2 · Coordinar</a></nav>
 <span class="state off" id="state" role="status"><i class="led"></i><span id="stxt">Desconectado</span></span></div>
 <h1>RF limpio · Escáner</h1>
 <p>Conectá el dongle y escaneá las bandas de tus equipos.</p>
@@ -94,6 +95,15 @@ a{color:var(--acc)}
 <p class="note" id="autoinfo">Primero tocá Conectar.</p>
 <div class="msg amber" id="gwarn"></div>
 <div id="autodone" hidden><p class="ok" id="autodonetxt"></p><a class="btnlink" href="coordinacion.html#frecuencias">Ir a Coordinar →</a></div>
+</div>
+<div class="card" id="ccard" style="margin-bottom:12px">
+<h3>Mejor canal para un equipo suelto</h3>
+<p class="note">Para un equipo de canales fijos que usás aparte, como el AKG en otro lugar. Mide solo sus canales y no lo cruza con tus otros equipos. No se envía nada a Coordinar.</p>
+<div class="row"><label>Equipo<select id="csel"></select></label></div>
+<ol class="steps"><li>Apagá el transmisor de ese equipo.</li><li>Dejá el dongle donde va a estar el receptor.</li><li>Tocá <b>Buscar el mejor canal</b>. Tarda menos de un minuto.</li></ol>
+<div class="btns"><button type="button" id="cbtn" disabled>Buscar el mejor canal</button><button type="button" class="ghost" id="cstop" hidden>Parar</button></div>
+<p class="note" id="cinfo">Primero tocá Conectar.</p>
+<div id="cres"></div>
 </div>
 <div class="card" id="vcard" style="margin-bottom:12px">
 <h3>Verificar con todo prendido</h3>
@@ -199,7 +209,7 @@ async function sweepOnce(){const g=grid,centers=[];for(let c=g.a-STEP;c<=g.b+STE
  g.clip=clipT?clipN/clipT:0;lastPos=null;return true}
 async function reopen(){try{await dev.close()}catch(e){}try{if(usbDev.opened)await usbDev.close()}catch(e){}try{await usbDev.open();await usbDev.reset()}catch(e){}try{if(usbDev.opened)await usbDev.close()}catch(e){}
  await new Promise(z=>setTimeout(z,700));const lib=await libP;provider=new lib.RTL2832U_Provider({webusb:{requestDevice:async()=>usbDev,getDevices:async()=>[usbDev]}});dev=await provider.get();await setup()}
-function fatal(t){$('#verify').disabled=true;err('Se cortó la lectura del dongle ('+t+'). Desenchufalo, volvé a enchufarlo y tocá Conectar. Si se repite, revisá que el OTG esté bien metido.');say('Error','err');dev=null;$('#run').disabled=true;$('#auto').disabled=true}
+function fatal(t){$('#cbtn').disabled=$('#verify').disabled=true;err('Se cortó la lectura del dongle ('+t+'). Desenchufalo, volvé a enchufarlo y tocá Conectar. Si se repite, revisá que el OTG esté bien metido.');say('Error','err');dev=null;$('#run').disabled=true;$('#auto').disabled=true}
 async function sweepSafe(){for(;;){try{const ok=await sweepOnce();retries=0;return ok}catch(e){const t=String(e&&e.message||e);if(fake||!usbDev||retries>=3){fatal(t);return false}retries++;say('Reconectando ('+retries+')…');try{await reopen();say(fake?'Simulando':'Barriendo','on')}catch(e2){}}}}
 function clipWarn(){const w=$('#gwarn');if(grid&&grid.clip>CLIP){w.textContent=`El dongle se está saturando con la ganancia en ${cfg.gain} dB: bajala en "Escaneo manual y ajustes".`;w.classList.add('show')}else if(!autoOn)w.classList.remove('show')}
 async function loop(){if(autoOn)return;vMode=false;running=true;stopReq=false;$('#run').textContent='Parar';say(fake?'Simulando':'Barriendo','on');
@@ -209,7 +219,7 @@ async function stopRun(){if(running){stopReq=true;while(running)await new Promis
 function autoBands(){let r=eqSys().filter(x=>+x.max>+x.min).map(x=>[Math.max(24,Math.floor(+x.min-2)),Math.min(1760,Math.ceil(+x.max+2)),String(x.name||'?')]);
  if(!r.length)r=PRESETS.slice(0,4).map(p=>[p[1]-2,p[2]+2,p[0]]);r.sort((a,b)=>a[0]-b[0]);const out=[];
  for(const x of r){const l=out[out.length-1];if(l&&x[0]<=l[1]){l[1]=Math.max(l[1],x[1]);if(!l[2].includes(x[2]))l[2].push(x[2])}else out.push([x[0],x[1],[x[2]]])}return out}
-async function autoScan(){if(!dev||autoOn)return;await stopRun();autoOn=true;vMode=false;stopReq=false;err('');$('#gwarn').classList.remove('show');$('#autodone').hidden=true;$('#auto').disabled=true;$('#verify').disabled=true;$('#autostop').hidden=false;$('#run').disabled=true;
+async function autoScan(){if(!dev||autoOn)return;await stopRun();autoOn=true;vMode=false;stopReq=false;err('');$('#gwarn').classList.remove('show');$('#autodone').hidden=true;$('#auto').disabled=true;$('#cbtn').disabled=$('#verify').disabled=true;$('#autostop').hidden=false;$('#run').disabled=true;
  const B=autoBands(),notes=[];let ok=true,saved=0;running=true;say(fake?'Simulando':'Barriendo','on');
  for(let bi=0;bi<B.length&&ok&&!stopReq;bi++){const a=B[bi][0],b=B[bi][1],nm=B[bi][2];cfg.a=a;cfg.b=b;$('#fa').value=a;$('#fb').value=b;initGrid();let lowered=0;
   for(let n=0;n<SWEEPS&&!stopReq;n++){
@@ -217,7 +227,7 @@ async function autoScan(){if(!dev||autoOn)return;await stopRun();autoOn=true;vMo
    if(!await sweepSafe()){ok=false;break}refresh();
    if(grid.clip>CLIP&&!cfg.agc&&cfg.gain>8&&lowered<3){cfg.gain=Math.max(8,cfg.gain-6);LS.set('cfg',cfg);$('#gain').value=cfg.gain;$('#gv').textContent=cfg.gain+' dB';try{await setup()}catch(e){}lowered++;notes.push(`bajé la ganancia a ${cfg.gain} dB porque el dongle se saturaba`);initGrid();n=-1}}
   if(ok&&!stopReq&&grid.cnt){if(saveGrid(saved===0))saved++;else{ok=false;err('No se pudo guardar el escaneo en este celular.')}}}
- running=false;autoOn=false;lastPos=null;$('#autostop').hidden=true;$('#auto').disabled=!dev;$('#verify').disabled=!dev;$('#run').disabled=!dev;
+ running=false;autoOn=false;lastPos=null;$('#autostop').hidden=true;$('#auto').disabled=!dev;$('#cbtn').disabled=$('#verify').disabled=!dev;$('#run').disabled=!dev;
  if(dev)say(fake?'Simulación':'Conectado','on');
  if(ok&&!stopReq){$('#autoinfo').textContent='';$('#autodonetxt').textContent=`Listo: ${saved} banda${saved>1?'s':''} escaneada${saved>1?'s':''} y enviada${saved>1?'s':''} a Coordinar.`+(notes.length?' Además, '+[...new Set(notes)].pop()+'.':'');$('#autodone').hidden=false}
  else if(stopReq)$('#autoinfo').textContent=saved?`Escaneo detenido. Las ${saved} banda${saved>1?'s':''} que terminaron ya están en Coordinar.`:'Escaneo detenido.';
@@ -234,11 +244,11 @@ async function connect(all){err('');
  $('#devinfo').textContent=`Aparato elegido: ${usbDev.productName||'sin nombre'} · ${usbDev.manufacturerName||''} · ID ${hex(usbDev.vendorId)}:${hex(usbDev.productId)}`;
  try{say('Conectando…');const lib=await libP;if(dev&&!fake){try{await dev.close()}catch(e){}}
   provider=new lib.RTL2832U_Provider({webusb:{requestDevice:async()=>usbDev,getDevices:async()=>[usbDev]}});
-  dev=await provider.get();fake=false;await setup();say('Conectado','on');$('#run').disabled=false;$('#auto').disabled=false;$('#verify').disabled=false;$('#autoinfo').textContent='Listo para escanear.';initGrid()}
+  dev=await provider.get();fake=false;await setup();say('Conectado','on');$('#run').disabled=false;$('#auto').disabled=false;$('#cbtn').disabled=$('#verify').disabled=false;$('#autoinfo').textContent='Listo para escanear.';$('#cinfo').textContent='';initGrid()}
  catch(e){dev=null;say('Desconectado','err');const t=String(e&&e.message||e);
   err(/unsupported tuner/i.test(t)?'Chrome ve el dongle, pero su sintonizador no es R820T ni R828D, que son los que maneja este escáner. Mandame el ID que aparece arriba.':/No device selected|NotFound/i.test(t)?'No elegiste el dongle en la ventana. Tocá Conectar y seleccionalo.':/Unable to claim|Access denied|SecurityError|NetworkError/i.test(t)?'El dongle está ocupado o sin permiso. Cerrá otras apps SDR; en Windows revisá el driver WinUSB (Zadig).':/import|fetch|module|librer/i.test(t)?'No se pudo cargar el programa que maneja el dongle. Revisá la conexión a Internet y recargá la página.':'No se pudo conectar: '+t)}}
 $('#conn').addEventListener('click',()=>connect(false));$('#all').addEventListener('click',()=>connect(true));
-$('#demo').addEventListener('click',async()=>{err('');if(autoOn)return;await stopRun();dev=FakeDev();fake=true;await setup();say('Simulación','on');$('#run').disabled=false;$('#auto').disabled=false;$('#verify').disabled=false;$('#autoinfo').textContent='Modo simulación: el escaneo usa señales inventadas.';initGrid()});
+$('#demo').addEventListener('click',async()=>{err('');if(autoOn)return;await stopRun();dev=FakeDev();fake=true;await setup();say('Simulación','on');$('#run').disabled=false;$('#auto').disabled=false;$('#cbtn').disabled=$('#verify').disabled=false;$('#autoinfo').textContent='Modo simulación: el escaneo usa señales inventadas.';$('#cinfo').textContent='';initGrid()});
 $('#auto').addEventListener('click',autoScan);$('#verify').addEventListener('click',verifyScan);$('#vstop').addEventListener('click',()=>{stopReq=true});$('#autostop').addEventListener('click',()=>{stopReq=true});
 $('#run').addEventListener('click',async()=>{if(autoOn)return;if(running){stopReq=true;return}if(!dev)return;try{await setup()}catch(e){}loop()});
 $('#clr').addEventListener('click',()=>{if(grid){grid.mx.fill(NaN);grid.av.fill(NaN);grid.cnt=0;refresh()}});
@@ -341,10 +351,10 @@ function imdList(E){const P=[],F=E.map(e=>Math.round(e.f*1000));
   if(j>i)for(let c=0;c<F.length;c++)if(c!==i&&c!==j)P.push([F[i]+F[j]-F[c],`${E[i].name} + ${E[j].name} − ${E[c].name}`])}return P}
 async function verifyScan(){if(!dev||autoOn)return;const R0=refScan();
  if(!R0){$('#vinfo').textContent='Primero hacé "Escanear todo" con todos los transmisores apagados: es la referencia para comparar.';return}
- await stopRun();autoOn=true;vMode=true;stopReq=false;err('');$('#vres').innerHTML='';$('#verify').disabled=true;$('#auto').disabled=true;$('#run').disabled=true;$('#vstop').hidden=false;
+ await stopRun();autoOn=true;vMode=true;stopReq=false;err('');$('#vres').innerHTML='';$('#cbtn').disabled=$('#verify').disabled=true;$('#auto').disabled=true;$('#run').disabled=true;$('#vstop').hidden=false;
  const g0=cfg.gain;if(!cfg.agc){cfg.gain=Math.min(cfg.gain,15);try{await setup()}catch(e){}}
  const EA=eqList(),E=EA.filter(inUse),OFF=EA.filter(e=>!inUse(e)),B=autoBands(),IM=imdList(E),car=[],nw=[];
- if(!E.length){$('#vinfo').textContent='Marcá al menos un transmisor que vayas a prender.';running=false;autoOn=false;$('#vstop').hidden=true;$('#verify').disabled=false;$('#auto').disabled=false;$('#run').disabled=false;if(!cfg.agc){cfg.gain=g0;try{await setup()}catch(e){}}if(dev)say(fake?'Simulación':'Conectado','on');return}let ok=true;running=true;say(fake?'Simulando':'Barriendo','on');
+ if(!E.length){$('#vinfo').textContent='Marcá al menos un transmisor que vayas a prender.';running=false;autoOn=false;$('#vstop').hidden=true;$('#cbtn').disabled=$('#verify').disabled=false;$('#auto').disabled=false;$('#run').disabled=false;if(!cfg.agc){cfg.gain=g0;try{await setup()}catch(e){}}if(dev)say(fake?'Simulación':'Conectado','on');return}let ok=true;running=true;say(fake?'Simulando':'Barriendo','on');
  for(let bi=0;bi<B.length&&ok&&!stopReq;bi++){const a=B[bi][0],b=B[bi][1];cfg.a=a;cfg.b=b;$('#fa').value=a;$('#fb').value=b;initGrid();let lowered=0;
   for(let n=0;n<4&&!stopReq;n++){$('#vinfo').textContent=`Verificando banda ${bi+1} de ${B.length}: ${a}–${b} MHz · vuelta ${n+1} de 4`;
    if(!await sweepSafe()){ok=false;break}calcFloor();
@@ -362,7 +372,7 @@ async function verifyScan(){if(!dev||autoOn)return;const R0=refScan();
    if(nw.some(x=>Math.abs(x.f-f)<.15))continue;
    const im=IM.filter(p=>Math.abs(p[0]-k)<=100).map(p=>p[1]),off=OFF.filter(e=>Math.abs(e.f-f)<.25),near=EA.filter(e=>Math.abs(e.f-f)<1&&!off.includes(e));nw.push({f,rel,im,near,off})}}
  if(!cfg.agc){cfg.gain=g0;try{await setup()}catch(e){}}
- running=false;autoOn=false;lastPos=null;$('#vstop').hidden=true;$('#verify').disabled=!dev;$('#auto').disabled=!dev;$('#run').disabled=!dev;if(dev)say(fake?'Simulación':'Conectado','on');
+ running=false;autoOn=false;lastPos=null;$('#vstop').hidden=true;$('#cbtn').disabled=$('#verify').disabled=!dev;$('#auto').disabled=!dev;$('#run').disabled=!dev;if(dev)say(fake?'Simulación':'Conectado','on');
  if(!ok||stopReq){$('#vinfo').textContent=stopReq?'Verificación detenida.':'';draw();return}
  const bad=car.filter(c=>!c.found||Math.abs(c.off)>50),okc=car.filter(c=>c.found&&Math.abs(c.off)<=50);
  $('#vinfo').textContent='';
@@ -383,12 +393,41 @@ $('#send').addEventListener('click',()=>{if(saveGrid(false))location.href='coord
 $('#use').addEventListener('change',e=>{const id=e.target.dataset.use;if(id===undefined)return;use[id]=e.target.checked;LS.set('use',use)});
 $('#useall').addEventListener('click',()=>{for(const e of eqList())use[e.id]=true;LS.set('use',use);renderUse()});
 $('#usenone').addEventListener('click',()=>{for(const e of eqList())use[e.id]=false;LS.set('use',use);renderUse()});
-document.addEventListener('visibilitychange',()=>{if(!document.hidden){renderUse();refresh()}});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){renderUse();renderCsel();refresh()}});
 
 // ---------- inicio ----------
 $('#fa').value=cfg.a;$('#fb').value=cfg.b;$('#gain').value=cfg.gain;$('#gv').textContent=cfg.gain+' dB';$('#agc').checked=cfg.agc;$('#gain').disabled=cfg.agc;$('#ppm').value=cfg.ppm;$('#marks').value=cfg.marks||'';
 if(!('usb' in navigator))err('Este navegador no puede usar el USB. Abrí esta página en Chrome (Android o PC).');
 initGrid();renderUse();
+
+// ---------- mejor canal de un equipo suelto ----------
+const FIXCH={akgB2:['AKG Perception B2',[774.1,774.5,775.5,777.2,777.9]]};
+function chEquips(){const L=eqSys().map(s=>{const ch=Array.isArray(s.ch)&&s.ch.length?s.ch.map(Number).filter(isFinite):FIXCH[s.band]?FIXCH[s.band][1]:null;return ch&&ch.length?{id:'e'+s.id,name:String(s.name||'?'),ch,f:+s.freq||0}:null}).filter(Boolean);
+ for(const k in FIXCH)if(!eqSys().some(s=>s.band===k))L.push({id:'p'+k,name:FIXCH[k][0]+' (canales de fábrica)',ch:FIXCH[k][1],f:0});return L}
+function renderCsel(){const L=chEquips(),cur=LS.get('csel','');$('#csel').innerHTML=L.map(e=>`<option value="${esc(e.id)}"${e.id===cur?' selected':''}>${esc(e.name)} · ${e.ch.length} canales</option>`).join('')}
+$('#csel').addEventListener('change',e=>LS.set('csel',e.target.value));
+async function chanScan(){if(!dev||autoOn)return;const E=chEquips().find(e=>e.id===$('#csel').value)||chEquips()[0];if(!E)return;
+ await stopRun();autoOn=true;vMode=false;stopReq=false;err('');$('#cres').innerHTML='';$('#gwarn').classList.remove('show');
+ $('#cbtn').disabled=$('#verify').disabled=$('#auto').disabled=$('#run').disabled=true;$('#cstop').hidden=false;
+ const ch=E.ch.slice(),a=Math.floor(Math.min(...ch)-1),b=Math.ceil(Math.max(...ch)+1),NS=8;cfg.a=a;cfg.b=b;$('#fa').value=a;$('#fb').value=b;initGrid();
+ let ok=true,lowered=0;running=true;say(fake?'Simulando':'Barriendo','on');
+ for(let n=0;n<NS&&!stopReq;n++){$('#cinfo').textContent=`Midiendo ${E.name}: ${a}–${b} MHz · vuelta ${n+1} de ${NS}`;
+  if(!await sweepSafe()){ok=false;break}refresh();
+  if(grid.clip>CLIP&&!cfg.agc&&cfg.gain>8&&lowered<3){cfg.gain=Math.max(8,cfg.gain-6);LS.set('cfg',cfg);$('#gain').value=cfg.gain;$('#gv').textContent=cfg.gain+' dB';try{await setup()}catch(e){}lowered++;initGrid();n=-1}}
+ running=false;autoOn=false;lastPos=null;$('#cstop').hidden=true;$('#cbtn').disabled=$('#verify').disabled=$('#auto').disabled=$('#run').disabled=!dev;if(dev)say(fake?'Simulación':'Conectado','on');draw();
+ if(!ok)return;if(stopReq&&grid.cnt<2){$('#cinfo').textContent='Búsqueda detenida.';return}
+ $('#cinfo').textContent='';$('#cres').innerHTML=chanResult(E);if(dev)$('#cbtn').textContent='Buscar de nuevo'}
+function chanResult(E){const v=Array.from(grid.av).filter(x=>!isNaN(x)).sort((x,y)=>x-y),fl=v.length?v[Math.floor(v.length*.2)]:0;
+ const R=E.ch.map((f,i)=>{const lv=lvl(f,100e3),nb=lvl(f,300e3),rel=lv-fl,sc=Math.max(lv,nb-6);return{n:i+1,f,rel,sc}}).filter(r=>isFinite(r.sc)).sort((x,y)=>x.sc-y.sc);
+ if(!R.length)return'<p class="mute">No llegué a medir los canales. Probá de nuevo.</p>';
+ const st=r=>r.rel>cfg.thr?['bad','Ocupado']:r.rel>cfg.thr/2?['warn','Dudoso']:['ok','Limpio'],b=R[0],bs=st(b),near=R[1]&&R[1].sc-b.sc<2?R[1]:null,isCur=r=>E.f&&Math.abs(E.f-r.f)<.01;
+ let h=`<div class="bestch${bs[0]==='bad'?' bad':''}">Usá el <b>canal ${b.n}</b> · ${b.f.toFixed(3)} MHz${isCur(b)?' (el que ya tenés)':''}</div>`;
+ h+=bs[0]==='bad'?'<p class="note">Todos los canales tienen señal encima. Ese es el menos malo: acercá el receptor al escenario y bajá la distancia con el transmisor.</p>':near?`<p class="note">El canal ${near.n} (${near.f.toFixed(3)}) está casi igual de bien. Si el ${b.n} te da problemas, pasate a ese.</p>`:'';
+ h+='<table><thead><tr><th>Canal</th><th>MHz</th><th>Nivel</th><th>Estado</th></tr></thead><tbody>'+R.map((r,i)=>{const s=st(r);return`<tr${i?'':' class="bestrow"'}><td>${r.n}${isCur(r)?' · actual':''}</td><td class="n">${r.f.toFixed(3)}</td><td class="n">${(r.rel>=0?'+':'')+r.rel.toFixed(0)} dB</td><td class="${s[0]}">${s[1]}</td></tr>`}).join('')+'</tbody></table>';
+ if(E.ch.some(f=>f>=758&&f<=806))h+='<p class="note">Estos canales caen dentro de la banda del 4G, así que cambian mucho de un lugar a otro. Repetí la búsqueda en cada lugar donde toques.</p>';
+ return h}
+$('#cbtn').addEventListener('click',chanScan);$('#cstop').addEventListener('click',()=>{stopReq=true});renderCsel();
+addEventListener('storage',e=>{if(e.key==='rfl-sys3')renderCsel()});
 }
 </script>
 <script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))</script>
