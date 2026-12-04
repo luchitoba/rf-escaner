@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RF limpio · Audio</title>
+<meta name="theme-color" content="#0d2420"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* AUDIO page shares the scanner look
+VOICE: herramienta de estudio, directa, en castellano rioplatense
+IDEA: la pantalla de un analizador de espectro de bolsillo
+PICTURE: el barrido en vivo del rango elegido, con tus frecuencias encima
+COLOUR and TYPE: verde petróleo de pantalla, menta para señal, coral para ocupado; Barlow Condensed + Barlow
+LAYOUT: conexión arriba, pantalla grande, controles y resultados en una columna */
+:root{color-scheme:light dark;--bg:light-dark(#eef1ec,#0b1210);--ink:light-dark(#13201b,#e4ebe7);--mute:light-dark(#56675f,#9aaca4);--card:light-dark(#fff,#141e1a);--line:light-dark(#d3dbd5,#26332e);--head:#0d2420;--acc:light-dark(#0d6b5a,#7fe0c4);--ok:light-dark(#16865c,#3fcf95);--warn:light-dark(#b9650f,#f0a050);--bad:light-dark(#d4381a,#ff7a5c)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Barlow Condensed",sans-serif;line-height:1.05;margin:0 0 .4em}
+h1{font-size:clamp(30px,6vw,44px)}h3{font-size:22px}
+header{background:var(--head);color:#e6f2ee;padding:18px max(5vw,16px)}
+header p{margin:0 0 12px;color:#a9c7bd}
+.tabs{display:flex;gap:6px;margin:0 0 12px}.tabs a{color:#cfe3dc;text-decoration:none;font:600 16px "Barlow Condensed",sans-serif;padding:8px 14px;border-radius:99px;border:1px solid rgba(255,255,255,.25);min-height:40px;display:inline-flex;align-items:center}.tabs a.on{background:#7fe0c4;color:#06201a;border-color:#7fe0c4}
+.band{padding:16px max(5vw,16px);max-width:1100px;margin:0 auto}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 14px}
+.top .tabs{margin:0;gap:4px}.top .tabs a{padding:6px 11px;font-size:15px;min-height:36px}
+.top .tabs a{flex:none}@media(max-width:380px){.top .tabs a{padding:6px 8px;font-size:14px}.state{font-size:13px;padding:5px 10px 5px 8px;gap:6px}}
+.state{display:inline-flex;align-items:center;gap:7px;font-weight:600;padding:5px 12px 5px 9px;border-radius:99px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);font-size:14px;white-space:nowrap;min-height:36px;flex:none}
+.led{width:12px;height:12px;border-radius:50%;flex:none;background:#ff4b3a;box-shadow:0 0 0 3px rgba(255,75,58,.18),0 0 10px #ff4b3a}
+.state.on .led,.state.run .led{background:#3df29a;box-shadow:0 0 0 3px rgba(61,242,154,.18),0 0 12px #3df29a}
+.state.busy .led{background:#ffc23d;box-shadow:0 0 0 3px rgba(255,194,61,.18),0 0 10px #ffc23d}
+@media(prefers-reduced-motion:no-preference){.state.run .led,.state.busy .led{animation:pulse 1s ease-in-out infinite}@keyframes pulse{50%{opacity:.35}}}
+.acts{display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:8px;max-width:560px}
+.acts button{min-height:48px;padding:8px 6px;font-size:15px;white-space:nowrap}
+header h1{font-size:clamp(28px,6vw,40px)}
+button{min-height:44px;border:0;border-radius:10px;padding:8px 16px;background:var(--acc);color:var(--bg);font:600 16px Barlow,sans-serif;cursor:pointer}
+header button{background:#7fe0c4;color:#06201a}
+button.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}header button.ghost{color:#e6f2ee;border-color:rgba(255,255,255,.3)}
+button:disabled{opacity:.45;cursor:default}
+.fig{position:relative;height:clamp(280px,48vh,460px);background:var(--head);border-radius:14px;overflow:hidden;touch-action:pan-y}
+canvas{position:absolute;inset:0;width:100%;height:100%}
+.read{min-height:1.6em;margin:8px 2px;color:var(--mute);font-size:15px}
+.prog{height:4px;background:var(--line);border-radius:2px;overflow:hidden;margin-top:8px}.prog i{display:block;height:100%;width:0;background:var(--acc)}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:14px;color:var(--mute);margin:6px 2px 10px}
+.legend i{display:inline-block;width:16px;height:4px;border-radius:2px;vertical-align:middle;margin-right:5px}
+.grid{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin-bottom:10px}
+label{display:flex;flex-direction:column;font-size:14px;color:var(--mute);gap:4px;flex:1 1 110px}
+label.chk{flex-direction:row;align-items:center;gap:8px;flex:0 0 auto;min-height:44px;color:var(--ink);font-size:16px}
+input,textarea,select{font:16px Barlow,sans-serif;color:var(--ink);min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:8px 10px;width:100%}
+textarea{min-height:150px;font-size:15px}
+input[type=checkbox]{width:22px;height:22px;min-height:0;accent-color:var(--acc)}input[type=range]{padding:0;accent-color:var(--acc)}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 10px}
+.chips button{min-height:36px;padding:4px 12px;font-size:14px;background:var(--card);color:var(--ink);border:1px solid var(--line);font-weight:500}
+.chips button.on{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+table{width:100%;border-collapse:collapse;font-size:15px}th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line)}th{color:var(--mute);font-weight:500}
+td.n{text-align:right;white-space:nowrap}
+.ok{color:var(--ok);font-weight:600}.warn{color:var(--warn);font-weight:600}.bad{color:var(--bad);font-weight:600}.mute{color:var(--mute)}
+.tvg{display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:6px}
+.tv{border-radius:8px;padding:6px 4px;text-align:center;font:600 18px "Barlow Condensed",sans-serif;border:1px solid var(--line)}
+.tv small{display:block;font:12px Barlow,sans-serif;color:var(--mute)}
+.tv.occ{background:color-mix(in srgb,var(--bad) 20%,transparent);border-color:var(--bad)}
+.tv.free{background:color-mix(in srgb,var(--ok) 14%,transparent);border-color:color-mix(in srgb,var(--ok) 50%,transparent)}
+.gap{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-top:1px solid var(--line)}
+.note{font-size:14px;color:var(--mute)}
+.msg{margin:10px 0 0;padding:10px 12px;border-radius:10px;background:color-mix(in srgb,var(--bad) 14%,transparent);display:none}
+.msg.show{display:block}
+.msg.amber{background:color-mix(in srgb,var(--warn) 18%,transparent)}
+.hero h2{font-size:30px;margin:0 0 6px}.steps{margin:0 0 6px;padding-left:20px}.steps li{margin:4px 0}
+#auto,#verify{min-height:52px;font-size:18px;padding:10px 26px}
+.lbl2{margin:10px 0 6px;font-weight:600}.use{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:2px 10px}.use label{flex-direction:row;align-items:center;gap:8px;min-height:40px;color:var(--ink);font-size:16px}.use label span{color:var(--mute);font-size:13px}button.sm{min-height:36px;padding:4px 12px;font-size:14px}
+.bestch{margin:12px 0 6px;padding:12px 14px;border-radius:12px;background:rgba(63,207,149,.12);border:1px solid rgba(63,207,149,.4);font-size:18px}.bestch b{font-size:24px}.bestch.bad{background:rgba(255,90,54,.1);border-color:rgba(255,90,54,.4);color:var(--ink)}tr.bestrow td{background:rgba(63,207,149,.08)}
+#vres h4{font:600 19px "Barlow Condensed",sans-serif;margin:14px 0 4px}#vres ul{margin:0;padding-left:20px}#vres li{margin:6px 0}
+.btnlink{display:inline-flex;align-items:center;min-height:48px;padding:8px 20px;border-radius:10px;background:var(--acc);color:var(--bg);font-weight:600;text-decoration:none}
+details.adv{margin-top:14px}details.adv summary{cursor:pointer;font:600 20px "Barlow Condensed",sans-serif;min-height:40px;display:flex;align-items:center}details.adv h3{margin-top:18px;font-size:19px}
+ol{padding-left:20px;margin:0}ol li{margin:5px 0}
+a{color:var(--acc)}
+@media(max-width:600px){table{font-size:14px}}
+
+.top{flex-wrap:wrap}
+.acts2{display:flex;gap:8px}.acts2 button{min-height:48px;padding:8px 22px}
+.live{margin:14px 0}
+.meterbox{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:10px}
+.mrow{display:flex;gap:12px;align-items:baseline;margin-bottom:6px}.mrow>span:first-child{font-weight:600}.mrow>b{font:700 26px "Barlow Condensed",sans-serif}.mrow .mute{margin-left:auto}
+.meter{position:relative;height:22px;border-radius:8px;background:var(--head);overflow:hidden}
+.meter i{position:absolute;left:0;top:0;bottom:0;width:0;background:linear-gradient(90deg,#2fa082,#7fe0c4 75%,#f0a050 90%,#ff5a36)}
+.meter b{position:absolute;top:0;bottom:0;width:3px;margin-left:-1px;background:#e6f2ee;left:0}.meter b.warn{background:#f0a050}.meter b.bad{background:#ff5a36}
+.meter s{position:absolute;top:0;bottom:0;width:1px;background:rgba(255,255,255,.35)}
+.scale{display:flex;justify-content:space-between;font-size:12px;color:var(--mute);margin-top:2px}
+.fig.small{height:clamp(200px,34vh,320px)}
+.res{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:12px 0 6px}.res div{background:var(--bg);border-radius:10px;padding:8px 10px}.res span{display:block;font-size:13px;color:var(--mute)}.res b{font:700 24px "Barlow Condensed",sans-serif}.res b.sm{font-size:18px}
+ul.adv{margin:4px 0 0;padding-left:20px}ul.adv li{margin:5px 0;font-weight:500}ul.plain{padding-left:20px}ul.plain li{margin:6px 0}
+button.x{min-height:36px;padding:2px 10px;background:transparent;color:var(--mute);border:1px solid var(--line)}
+td small{font-size:13px}
+@media(max-width:420px){.res{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style></head><body>
+<header>
+<div class="top"><nav class="tabs"><a href="index.html">1 · Escanear</a><a href="coordinacion.html">2 · Coordinar</a><a class="on" href="audio.html">3 · Audio</a></nav>
+<span class="state off" id="state" role="status"><i class="led"></i><span id="stxt">Sin audio</span></span></div>
+<h1>Ruido del inalámbrico</h1>
+<p>Conectá la base a tu placa de audio, medí el soplido y compará configuraciones.</p>
+<div class="acts2"><button type="button" id="go">Empezar a escuchar</button><button type="button" class="ghost" id="halt" hidden>Parar</button></div>
+<div class="msg" id="msg"></div><p class="note" id="info" style="color:#a9c7bd;margin:8px 0 0"></p>
+</header>
+<main class="band">
+<div class="card">
+<h3>Entrada</h3>
+<div class="row"><label style="flex:3 1 220px">Placa o micrófono<select id="dev"><option value="">Tocá "Empezar a escuchar"</option></select></label>
+<label style="flex:1 1 120px">Canal<select id="ch"><option value="1">Entrada 1</option><option value="2">Entrada 2</option></select></label></div>
+<p class="note">En la Scarlett 2i2, la entrada 1 es la de la izquierda. La app apaga los filtros del navegador (cancelación de eco, supresor de ruido y ganancia automática) para medir el ruido real. No sale nada por los parlantes.</p>
+</div>
+
+<div class="live">
+<div class="meterbox"><div class="mrow"><span>Nivel</span><b id="lv">—</b><span class="mute">pico <b id="pk">—</b></span></div>
+<div class="meter" aria-hidden="true"><i id="mbar"></i><b id="mpk"></b><s style="left:calc(100% * 54/60)"></s><s style="left:calc(100% * 59/60)"></s></div>
+<div class="scale"><span>−60</span><span>−40</span><span>−20</span><span>−6</span><span>0 dBFS</span></div></div>
+<div class="fig small"><canvas id="cv" aria-label="Espectro de audio en vivo"></canvas></div>
+<div class="legend"><span><i style="background:#7fe0c4"></i>En vivo</span><span><i style="background:#ff7a5c"></i>Último silencio medido</span></div>
+</div>
+
+<div class="card hero">
+<h2>Probar una configuración</h2>
+<div class="row"><label style="flex:2 1 180px">Equipo<input id="eq" list="eqs" placeholder="Ej: AKG GILDAS"><datalist id="eqs"></datalist></label></div>
+<div class="row"><label>Body<input id="fb" placeholder="Ej: −12 dB"></label><label>Base<input id="fr" placeholder="Ej: +6"></label><label>Placa<input id="fp" placeholder="Ej: 12 hs"></label></div>
+<label class="chk"><input type="checkbox" id="isref"> Es con cable directo, sin inalámbrico (referencia)</label>
+<ol class="steps">
+<li><b>Silencio.</b> Body prendido y conectado, el bajo con el volumen en 0 o la mano apagando las cuerdas. Tocá <b>Medir silencio</b> (5 s).</li>
+<li><b>Tocando.</b> Tocá lo más fuerte que tocás en vivo: golpes, slap, notas graves. Tocá <b>Medir tocando</b> (10 s).</li>
+<li>Cambiá un solo control (por ejemplo, el body) y repetí. La app te dice cuál quedó mejor.</li>
+</ol>
+<div class="btns"><button type="button" id="msil" disabled>1 · Medir silencio</button><button type="button" id="mply" disabled>2 · Medir tocando</button><button type="button" class="ghost" id="mstop" hidden>Cancelar</button></div>
+<div class="prog"><i id="prog"></i></div>
+<p class="note" id="minfo">Primero tocá Empezar a escuchar.</p>
+<div id="cur"></div>
+</div>
+
+<div class="card" style="margin-top:12px">
+<h3>Comparación</h3>
+<div id="best"></div>
+<table><thead><tr><th>Configuración</th><th class="n">Rango</th><th class="n">Pico</th><th class="n">Ruido</th><th></th></tr></thead><tbody id="tab"></tbody></table>
+<p class="note"><b>Rango</b> es la distancia entre tu golpe más fuerte y el soplido: cuanto más alto, más limpio. El pico tiene que quedar debajo de −1 dBFS para no saturar.</p>
+<div class="btns"><button type="button" class="ghost" id="copy">Copiar resultados</button><button type="button" class="ghost" id="wipe">Borrar todo</button></div>
+<p class="note" id="copymsg"></p>
+</div>
+
+<details class="card adv">
+<summary>Cómo ajustar los volúmenes</summary>
+<ol>
+<li><b>El body es el que más importa.</b> Subilo hasta que, con tus golpes más fuertes, el indicador de pico de la base casi prenda. Si el body queda bajo, la señal viaja floja y el soplido del inalámbrico queda más cerca.</li>
+<li><b>Después, la salida de la base,</b> hasta que llegue bien a la placa o la consola sin saturar.</li>
+<li><b>La ganancia de la placa va al final.</b> Si cambiás solo la placa, el rango casi no cambia, porque el soplido sube junto con la señal.</li>
+<li><b>Hacé una medición con cable directo</b> del bajo a la placa, marcada como referencia. Así sabés cuánto ruido agrega el inalámbrico y cuánto viene del bajo o del preamp.</li>
+</ol>
+<h3>Qué significa cada ruido</h3>
+<ul class="plain">
+<li><b>Soplido:</b> ruido parejo en los agudos. Es típico de los inalámbricos analógicos y mejora con el body más alto.</li>
+<li><b>Zumbido de 50 Hz:</b> viene de la tierra o de un cable, no de la radio. Probá otro enchufe, la fuente del receptor o el cable del instrumento.</li>
+<li><b>Chasquidos:</b> picos sueltos durante el silencio. Pueden ser RF, un cable o un contacto flojo.</li>
+</ul>
+</details>
+</main>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const LS={get(k,d){try{const v=localStorage.getItem('rfa-'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('rfa-'+k,JSON.stringify(v))}catch(e){}}};
+let cfg=LS.get('cfg',{dev:'',ch:'1'}),tests=LS.get('tests',[]);
+let ctx=null,stream=null,src=null,split=null,hp=null,an=null,timer=null,chN=2,meas=null,cur={},hold=-Infinity,holdT=0;
+const N=8192,td=new Float32Array(N),fd=new Float32Array(N/2);
+const db=x=>20*Math.log10(Math.max(x,1e-10)),pdb=x=>10*Math.log10(Math.max(x,1e-20));
+const f1=x=>(x>=0?'+':'')+x.toFixed(1),f0=x=>isFinite(x)?Math.round(x)+'':'—';
+function say(t,c){$('#state').className='state '+c;$('#stxt').textContent=t}
+function err(t){const m=$('#msg');m.textContent=t;m.classList.toggle('show',!!t)}
+const med=a=>{const b=a.slice().sort((x,y)=>x-y);return b.length?b[Math.floor(b.length/2)]:-Infinity},pct=(a,p)=>{const b=a.slice().sort((x,y)=>x-y);return b.length?b[Math.min(b.length-1,Math.floor(b.length*p))]:-Infinity};
+
+function eqNames(){try{const s=JSON.parse(localStorage.getItem('rfl-sys3')||'[]');return Array.isArray(s)?s.map(x=>String(x.name||'')).filter(Boolean):[]}catch(e){return[]}}
+$('#eqs').innerHTML=eqNames().map(n=>`<option value="${esc(n)}">`).join('');
+$('#ch').value=cfg.ch;
+
+async function listDevs(){const d=(await navigator.mediaDevices.enumerateDevices()).filter(x=>x.kind==='audioinput'&&x.deviceId!=='communications');
+ $('#dev').innerHTML=d.length?d.map((x,i)=>`<option value="${esc(x.deviceId)}">${esc(x.label||('Entrada '+(i+1)))}</option>`).join(''):'<option value="">(sin entradas)</option>';
+ return d}
+function route(){if(!src)return;try{src.disconnect()}catch(e){}try{split&&split.disconnect()}catch(e){}
+ split=ctx.createChannelSplitter(2);src.connect(split);
+ hp=ctx.createBiquadFilter();hp.type='highpass';hp.frequency.value=15;hp.Q.value=.7;
+ an=ctx.createAnalyser();an.fftSize=N;an.smoothingTimeConstant=0;an.minDecibels=-160;an.maxDecibels=0;
+ split.connect(hp,cfg.ch==='2'&&chN>1?1:0);hp.connect(an)}
+async function stop(quiet){clearInterval(timer);timer=null;meas=null;
+ if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;if(ctx)try{await ctx.close()}catch(e){}ctx=null;src=null;
+ $('#go').hidden=false;$('#halt').hidden=true;$('#msil').disabled=$('#mply').disabled=true;$('#mstop').hidden=true;
+ if(!quiet){say('Sin audio','off');$('#minfo').textContent='Primero tocá Empezar a escuchar.'}}
+async function start(){err('');if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){err('Este navegador no puede usar la placa de audio. Abrí la página en Chrome.');return}
+ await stop(true);say('Abriendo…','busy');
+ try{const c={echoCancellation:false,noiseSuppression:false,autoGainControl:false,channelCount:{ideal:2},sampleRate:{ideal:48000}};
+  if(cfg.dev)c.deviceId={exact:cfg.dev};
+  try{stream=await navigator.mediaDevices.getUserMedia({audio:c})}catch(e){if(!cfg.dev||e.name!=='OverconstrainedError'&&e.name!=='NotFoundError')throw e;delete c.deviceId;stream=await navigator.mediaDevices.getUserMedia({audio:c})}
+  let tr=stream.getAudioTracks()[0],st=tr.getSettings();
+  const D=await listDevs();
+  if(!cfg.dev){const sc=D.find(x=>/scarlett|focusrite|2i2/i.test(x.label));if(sc&&sc.deviceId!==st.deviceId){stream.getTracks().forEach(t=>t.stop());c.deviceId={exact:sc.deviceId};stream=await navigator.mediaDevices.getUserMedia({audio:c});tr=stream.getAudioTracks()[0];st=tr.getSettings()}}
+  cfg.dev=st.deviceId||'';LS.set('cfg',cfg);if(cfg.dev)$('#dev').value=cfg.dev;
+  ctx=new AudioContext({latencyHint:'interactive'});if(ctx.state==='suspended')await ctx.resume();
+  src=ctx.createMediaStreamSource(stream);chN=Math.max(1,+st.channelCount||2);
+  $('#ch').disabled=chN<2;if(chN<2){cfg.ch='1';$('#ch').value='1'}route();
+  const filt=[st.echoCancellation,st.noiseSuppression,st.autoGainControl].some(Boolean);
+  $('#info').textContent=`${tr.label||'Entrada'} · ${(ctx.sampleRate/1000).toFixed(1)} kHz · ${chN} canal${chN>1?'es':''}`+(filt?' · ojo: el navegador dejó algún filtro prendido':'');
+  if(/scarlett|focusrite|2i2/i.test(tr.label)===false&&D.length>1)err('');
+  timer=setInterval(tick,50);say('Escuchando','on');$('#go').hidden=true;$('#halt').hidden=false;$('#msil').disabled=$('#mply').disabled=false;
+  $('#minfo').textContent='Listo para medir.'}
+ catch(e){await stop(true);say('Sin audio','off');err(e.name==='NotAllowedError'?'Chrome no tiene permiso para usar la entrada de audio. Tocá el candado de la barra de direcciones y permití el micrófono.':e.name==='NotFoundError'?'No encontré ninguna entrada de audio. Conectá la placa y probá de nuevo.':'No pude abrir la entrada de audio ('+(e.message||e.name)+').')}}
+
+function tick(){if(!an)return;an.getFloatTimeDomainData(td);an.getFloatFrequencyData(fd);
+ let s=0,p=0;for(let i=0;i<N;i++){const v=td[i];s+=v*v;const a=v<0?-v:v;if(a>p)p=a}
+ const r=db(Math.sqrt(s/N)),pk=db(p),now=performance.now();
+ if(pk>hold||now-holdT>1500){hold=pk;holdT=now}
+ $('#lv').textContent=r>-150?r.toFixed(0)+' dBFS':'—';$('#pk').textContent=hold>-150?hold.toFixed(1):'—';
+ const X=v=>Math.max(0,Math.min(100,(v+60)/60*100));$('#mbar').style.width=X(r)+'%';$('#mpk').style.left=X(hold)+'%';
+ $('#mpk').className=hold>-1?'bad':hold>-6?'warn':'';
+ if(meas){meas.rms.push(r);if(p>meas.pk)meas.pk=p;for(let k=0;k<fd.length;k++)meas.pw[k]+=Math.pow(10,fd[k]/10);meas.cnt++;
+  const el=(now-meas.t0)/1000;$('#prog').style.width=Math.min(100,el/meas.dur*100)+'%';
+  $('#minfo').textContent=(meas.kind==='sil'?'Midiendo el silencio… no toques':'Midiendo… tocá fuerte')+` (${Math.max(0,Math.ceil(meas.dur-el))} s)`;
+  if(el>=meas.dur)finish()}
+ draw()}
+
+function analyze(P,sr){const df=sr/N,bin=f=>Math.round(f/df);let tot=0,hiss=0,low=0;
+ for(let k=bin(20);k<=Math.min(P.length-1,bin(20000));k++){tot+=P[k];if(k>=bin(2000))hiss+=P[k];if(k<=bin(300))low+=P[k]}
+ let humDb=-99,humP=0;for(const h of[50,100,150,200,250,300]){const k=bin(h);let ph=0;for(let j=k-1;j<=k+1;j++)ph=Math.max(ph,P[j]);
+  const nb=[];for(let j=k-10;j<=k+10;j++)if(Math.abs(j-k)>=3)nb.push(P[j]);const n=med(nb);humDb=Math.max(humDb,pdb(ph)-pdb(n));humP+=Math.max(0,ph-n)*3}
+ const hum=humDb>12&&humP/tot>.15,hissF=hiss/tot,lowF=low/tot;
+ const type=hum?'Zumbido de 50 Hz':hissF>.4?'Soplido':lowF>.6?'Ruido grave':'Mixto';
+ return{hum,humDb,hissF,lowF,type}}
+
+function begin(kind){if(!an||meas)return;meas={kind,t0:performance.now(),dur:kind==='sil'?5:10,rms:[],pk:0,pw:new Float64Array(N/2),cnt:0};
+ $('#msil').disabled=$('#mply').disabled=true;$('#mstop').hidden=false;say('Midiendo','run')}
+function finish(){const m=meas;meas=null;$('#prog').style.width='0';$('#mstop').hidden=true;$('#msil').disabled=$('#mply').disabled=!an;if(an)say('Escuchando','on');
+ if(!m.cnt)return;
+ if(m.kind==='sil'){const P=Array.from(m.pw,x=>x/m.cnt),noise=med(m.rms),pk=db(m.pk),A=analyze(P,ctx.sampleRate);
+  cur.sil={noise,crk:pk-noise>30,pk,prof:P,...A};$('#minfo').textContent=`Silencio medido: ruido ${noise.toFixed(0)} dBFS (${A.type.toLowerCase()}). Ahora tocá Medir tocando.`}
+ else{const pk=db(m.pk),loud=pct(m.rms,.95);
+  if(cur.sil&&pk<cur.sil.noise+12){$('#minfo').textContent='No detecté que tocaras: el nivel casi no subió. Revisá el canal de entrada y volvé a medir.';return}
+  cur.play={pk,loud};$('#minfo').textContent=cur.sil?'':'Tocando medido. Ahora medí el silencio para terminar.'}
+ if(cur.sil&&cur.play)save();renderCur()}
+$('#msil').addEventListener('click',()=>begin('sil'));$('#mply').addEventListener('click',()=>begin('play'));
+$('#mstop').addEventListener('click',()=>{meas=null;$('#prog').style.width='0';$('#mstop').hidden=true;$('#msil').disabled=$('#mply').disabled=!an;$('#minfo').textContent='Medición cancelada.';if(an)say('Escuchando','on')});
+
+function advice(t){const a=[];
+ if(t.pk>-1)a.push(['bad','Satura: bajá la ganancia de la placa. Si en la base prende el pico, bajá el body.']);
+ else if(t.pk<-24)a.push(['warn','Llega poca señal. Subí primero el body, después la salida de la base y la placa al final.']);
+ else if(t.pk<-12)a.push(['warn','Hay margen: subí un poco el body para separar más la señal del soplido.']);
+ else a.push(['ok','Buen nivel de señal.']);
+ if(t.hum)a.push(['warn','Hay zumbido de 50 Hz: suele ser la tierra o un cable. Probá otro enchufe, otra fuente o el cable del instrumento.']);
+ if(t.crk)a.push(['warn','Hubo chasquidos durante el silencio: puede ser RF, un cable o un contacto flojo.']);
+ return a}
+const score=t=>t.pk>-1?-999:t.range-(t.pk<-30?5:0);
+function save(){const t={id:Date.now(),t:new Date().toISOString(),eq:$('#eq').value.trim(),body:$('#fb').value.trim(),base:$('#fr').value.trim(),placa:$('#fp').value.trim(),ref:$('#isref').checked,
+  noise:cur.sil.noise,pk:cur.play.pk,range:cur.play.pk-cur.sil.noise,type:cur.sil.type,hum:cur.sil.hum,crk:cur.sil.crk,hissF:cur.sil.hissF};
+ tests.push(t);LS.set('tests',tests);cur.last=t;cur.lastSil=cur.sil;cur.sil=null;cur.play=null;renderTab()}
+const nm=t=>t.ref?'Cable directo'+(t.eq?' · '+t.eq:''):[t.eq,t.body&&'body '+t.body,t.base&&'base '+t.base,t.placa&&'placa '+t.placa].filter(Boolean).join(' · ')||'Sin nombre';
+function renderCur(){const t=cur.last,h=[];
+ if(cur.sil||cur.play)h.push(`<p class="note">${cur.sil?'✓ Silencio':'○ Silencio'} · ${cur.play?'✓ Tocando':'○ Tocando'}</p>`);
+ if(t&&!cur.sil&&!cur.play){h.push(`<div class="res"><div><span>Rango</span><b>${t.range.toFixed(0)} dB</b></div><div><span>Pico</span><b class="${t.pk>-1?'bad':t.pk>-6?'warn':''}">${t.pk.toFixed(1)}</b></div><div><span>Ruido</span><b>${t.noise.toFixed(0)}</b></div><div><span>Tipo</span><b class="sm">${esc(t.type)}</b></div></div>`);
+  h.push('<ul class="adv">'+advice(t).map(x=>`<li class="${x[0]}">${esc(x[1])}</li>`).join('')+'</ul>')}
+ $('#cur').innerHTML=h.join('')}
+function renderTab(){const L=tests.slice().sort((a,b)=>score(b)-score(a)),W=L.filter(t=>!t.ref&&t.pk<=-1),b=W[0],R=tests.filter(t=>t.ref).slice(-1)[0];
+ let h='';if(b){h=`<div class="bestch">La mejor: <b>${esc(nm(b))}</b><br><span class="note">rango ${b.range.toFixed(0)} dB · pico ${b.pk.toFixed(1)} dBFS</span></div>`;
+  if(R)h+=`<p class="note">Contra el cable directo (rango ${R.range.toFixed(0)} dB), el inalámbrico ${R.range-b.range>1?'pierde '+(R.range-b.range).toFixed(0)+' dB':'queda prácticamente igual'}.</p>`}
+ else if(tests.length)h='<p class="note">Todavía no hay una configuración sin saturar con el inalámbrico.</p>';
+ $('#best').innerHTML=h;
+ $('#tab').innerHTML=L.length?L.map(t=>`<tr${t===b?' class="bestrow"':''}><td>${esc(nm(t))}<br><small class="${t.pk>-1?'bad':t.hum||t.crk?'warn':'mute'}">${t.pk>-1?'Satura':esc(t.type)}${t.crk?' · chasquidos':''}</small></td><td class="n"><b>${t.range.toFixed(0)}</b> dB</td><td class="n">${t.pk.toFixed(1)}</td><td class="n">${t.noise.toFixed(0)}</td><td class="n"><button type="button" class="x" data-del="${t.id}" aria-label="Borrar">✕</button></td></tr>`).join(''):'<tr><td colspan="5" class="mute">Todavía no mediste ninguna configuración.</td></tr>'}
+$('#tab').addEventListener('click',e=>{const d=e.target.closest('[data-del]');if(!d)return;tests=tests.filter(t=>t.id!==+d.dataset.del);LS.set('tests',tests);renderTab()});
+$('#wipe').addEventListener('click',()=>{if(!tests.length||!confirm('¿Borrar todas las mediciones?'))return;tests=[];LS.set('tests',tests);cur={};renderTab();renderCur()});
+$('#copy').addEventListener('click',async()=>{const L=tests.slice().sort((a,b)=>score(b)-score(a));const txt=['RF limpio · Ruido del inalámbrico','Configuración | Rango dB | Pico dBFS | Ruido dBFS | Tipo',...L.map(t=>`${nm(t)} | ${t.range.toFixed(0)} | ${t.pk.toFixed(1)} | ${t.noise.toFixed(0)} | ${t.pk>-1?'Satura':t.type}${t.crk?' + chasquidos':''}`)].join('\n');
+ try{await navigator.clipboard.writeText(txt);$('#copymsg').textContent='Copiado.'}catch(e){$('#copymsg').textContent='No se pudo copiar.'}});
+
+const cv=$('#cv'),g=cv.getContext('2d');
+function draw(){const W=cv.clientWidth,H=cv.clientHeight;if(!W)return;const dpr=devicePixelRatio||1;if(cv.width!==Math.round(W*dpr)||cv.height!==Math.round(H*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr)}
+ g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,W,H);const L=30,B=20,w=W-L-6,h=H-B-6,lo=-150,hi=-20;
+ const x=f=>L+Math.log10(f/20)/3*w,y=v=>6+(1-(Math.max(lo,Math.min(hi,v))-lo)/(hi-lo))*h;
+ g.font='11px Barlow,sans-serif';g.fillStyle='rgba(230,242,238,.55)';g.strokeStyle='rgba(255,255,255,.08)';g.lineWidth=1;
+ for(const f of[50,100,200,500,1000,2000,5000,10000,20000]){g.beginPath();g.moveTo(x(f),6);g.lineTo(x(f),6+h);g.stroke();g.fillText(f>=1000?f/1000+'k':f,x(f)-8,H-5)}
+ for(let v=-140;v<=-20;v+=20){g.beginPath();g.moveTo(L,y(v));g.lineTo(L+w,y(v));g.stroke();g.fillText(v,2,y(v)+4)}
+ const sr=ctx?ctx.sampleRate:48000,df=sr/N;
+ const line=(arr,col,isPow)=>{g.strokeStyle=col;g.lineWidth=1.6;g.beginPath();let first=true;
+  for(let k=Math.ceil(20/df);k<arr.length&&k*df<=20000;k++){const v=isPow?pdb(arr[k]):arr[k];const X=x(k*df),Y=y(v);if(first){g.moveTo(X,Y);first=false}else g.lineTo(X,Y)}g.stroke()};
+ const S=(cur.sil||cur.lastSil);if(S&&S.prof)line(S.prof,'#ff7a5c',true);
+ if(an)line(fd,'#7fe0c4',false)}
+addEventListener('resize',draw);
+
+$('#go').addEventListener('click',start);$('#halt').addEventListener('click',()=>stop());
+$('#dev').addEventListener('change',e=>{cfg.dev=e.target.value;LS.set('cfg',cfg);if(stream)start()});
+$('#ch').addEventListener('change',e=>{cfg.ch=e.target.value;LS.set('cfg',cfg);if(ctx)route()});
+if(!navigator.mediaDevices)err('Este navegador no puede usar la placa de audio. Abrí la página en Chrome.');
+renderTab();draw();
+}
+</script>
+<script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))</script>
+</body></html>
